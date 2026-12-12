@@ -22,3 +22,11 @@ def tribool.or : tribool → tribool → tribool
   | .both, _ => .both
   | _, .both => .both
   | .false, .false => .false
+
+inductive formula (α : Type) where
+  | atom : α → formula α
+  | not : formula α → formula α
+  | and : formula α → formula α → formula α
+  | or : formula α → formula α → formula α
+  | imp : formula α → formula α → formula α
+  deriving Repr, DecidableEq
