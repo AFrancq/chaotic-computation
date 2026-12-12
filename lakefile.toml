@@ -1,0 +1,6 @@
+name = "chaotic_computation"
+version = "0.1.0"
+defaultTargets = ["chaotic_computation"]
+
+[[lean_lib]]
+name = "chaotic_computation"
