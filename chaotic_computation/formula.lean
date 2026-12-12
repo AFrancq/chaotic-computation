@@ -1,3 +1,5 @@
+import chaotic_computation.tribool
+
 inductive formula (α : Type) where
   | atom : α → formula α
   | not : formula α → formula α
