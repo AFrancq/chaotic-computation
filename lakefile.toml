@@ -1,6 +1,6 @@
-name = "chaotic_computation"
+name = "ChaoticComputation"
 version = "0.1.0"
-defaultTargets = ["chaotic_computation"]
+defaultTargets = ["ChaoticComputation"]
 
 [[lean_lib]]
-name = "chaotic_computation"
+name = "ChaoticComputation"
