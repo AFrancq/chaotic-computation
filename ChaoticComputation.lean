@@ -1,4 +1,4 @@
 import ChaoticComputation.Syntax.Formula
 import ChaoticComputation.Syntax.Proof
-import ChaoticComputation.Semantics.TriBool
+import ChaoticComputation.Semantics.Tribool
 import ChaoticComputation.Semantics.Eval
