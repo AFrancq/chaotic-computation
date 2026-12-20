@@ -3,3 +3,5 @@ import ChaoticComputation.Syntax.Proof
 import ChaoticComputation.Semantics.Tribool
 import ChaoticComputation.Semantics.Eval
 import ChaoticComputation.Dynamics.Memory
+import ChaoticComputation.Dynamics.Magnitude
+import ChaoticComputation.Dynamics.Network
