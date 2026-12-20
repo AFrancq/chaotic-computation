@@ -6,4 +6,5 @@ def Formula.eval {α : Type} (v : α → Tribool) : Formula α → Tribool
   | .not p => (p.eval v).not
   | .and p q => (p.eval v).and (q.eval v)
   | .or p q => (p.eval v).or (q.eval v)
-  | .imp p q => (p.eval v).not.or (q.eval v)
+  | .impR p q => (p.eval v).not.or (q.eval v)
+  | .impL p q => (p.eval v).not.or (q.eval v)
