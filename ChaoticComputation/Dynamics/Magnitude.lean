@@ -1,3 +1,17 @@
+/-!
+# Strengths and time
+
+Strengths and durations are abstract: this file states only the properties the
+design needs, and commits to no number system. Concrete models (fractions,
+reals, ...) can be plugged in later by proving they satisfy these axioms.
+
+A `Magnitude` is non-negative, totally ordered, addable, with zero at the
+bottom, and dense (there is always another value between any two). Density is
+what lets decay approach zero without ever reaching it. Time durations use the
+same class.
+-/
+
+/-- Abstract non-negative magnitudes: strengths, and durations of time. -/
 class Magnitude (M : Type) extends Add M, LE M, LT M where
   zero : M
   -- addition
@@ -15,6 +29,10 @@ class Magnitude (M : Type) extends Add M, LE M, LT M where
   add_le_add_left : ∀ a b c : M, a ≤ b → c + a ≤ c + b
   dense : ∀ a b : M, a < b → ∃ c, a < c ∧ c < b
 
+/-- How a connection changes: `grow` at each use (an instant event), `decay`
+continuously over time. Decay never reaches zero: forgetting is fading, not
+deletion. Each connection carries its own `Plasticity`, so changing these maps
+is how metaplasticity would work. -/
 structure Plasticity (T M : Type) [Magnitude T] [Magnitude M] where
   grow : M → M
   decay : T → M → M
@@ -26,6 +44,7 @@ structure Plasticity (T M : Type) [Magnitude T] [Magnitude M] where
   decay_pos : ∀ (t : T) (x : M),
     (Magnitude.zero : M) < x → (Magnitude.zero : M) < decay t x
 
+/-- Resting for `t` then `s` is the same as resting for `s` then `t`. -/
 theorem Plasticity.decay_comm {T M : Type} [Magnitude T] [Magnitude M]
     (p : Plasticity T M) (s t : T) (x : M) :
     p.decay s (p.decay t x) = p.decay t (p.decay s x) := by

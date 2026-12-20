@@ -1,7 +1,7 @@
 import ChaoticComputation.Syntax.Formula
 import ChaoticComputation.Syntax.Proof
 import ChaoticComputation.Semantics.Tribool
-import ChaoticComputation.Semantics.Eval
+import ChaoticComputation.Semantics.Interpretation
 import ChaoticComputation.Dynamics.Magnitude
 import ChaoticComputation.Dynamics.Network
-import ChaoticComputation.Semantics.Interpretation
+import ChaoticComputation.Soundness
