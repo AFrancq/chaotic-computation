@@ -2,3 +2,4 @@ import ChaoticComputation.Syntax.Formula
 import ChaoticComputation.Syntax.Proof
 import ChaoticComputation.Semantics.Tribool
 import ChaoticComputation.Semantics.Eval
+import ChaoticComputation.Dynamics.Memory
