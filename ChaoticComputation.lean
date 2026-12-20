@@ -4,3 +4,4 @@ import ChaoticComputation.Semantics.Tribool
 import ChaoticComputation.Semantics.Eval
 import ChaoticComputation.Dynamics.Magnitude
 import ChaoticComputation.Dynamics.Network
+import ChaoticComputation.Semantics.Interpretation
