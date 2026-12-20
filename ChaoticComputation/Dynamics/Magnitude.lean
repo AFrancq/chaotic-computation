@@ -15,9 +15,18 @@ class Magnitude (M : Type) extends Add M, LE M, LT M where
   add_le_add_left : ∀ a b c : M, a ≤ b → c + a ≤ c + b
   dense : ∀ a b : M, a < b → ∃ c, a < c ∧ c < b
 
-structure Plasticity (M : Type) [Magnitude M] where
+structure Plasticity (T M : Type) [Magnitude T] [Magnitude M] where
   grow : M → M
-  decay : M → M
+  decay : T → M → M
   grow_gt : ∀ x : M, x < grow x
-  decay_lt : ∀ x : M, (Magnitude.zero : M) < x → decay x < x
-  decay_pos : ∀ x : M, (Magnitude.zero : M) < x → (Magnitude.zero : M) < decay x
+  decay_zero : ∀ x : M, decay (Magnitude.zero : T) x = x
+  decay_add : ∀ (s t : T) (x : M), decay (s + t) x = decay s (decay t x)
+  decay_lt : ∀ (t : T) (x : M),
+    (Magnitude.zero : T) < t → (Magnitude.zero : M) < x → decay t x < x
+  decay_pos : ∀ (t : T) (x : M),
+    (Magnitude.zero : M) < x → (Magnitude.zero : M) < decay t x
+
+theorem Plasticity.decay_comm {T M : Type} [Magnitude T] [Magnitude M]
+    (p : Plasticity T M) (s t : T) (x : M) :
+    p.decay s (p.decay t x) = p.decay t (p.decay s x) := by
+  rw [← p.decay_add, Magnitude.add_comm s t, p.decay_add]

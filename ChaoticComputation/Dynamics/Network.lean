@@ -5,17 +5,18 @@ inductive Kind where
   | inhibitory
   deriving Repr, DecidableEq
 
-structure Connection (R M : Type) [Magnitude M] where
+structure Connection (R T M : Type) [Magnitude T] [Magnitude M] where
   source : R
   target : R
   sign : Kind
   exception : Bool
   strength : M
-  plasticity : Plasticity M
+  plasticity : Plasticity T M
 
-structure Network (R M : Type) [Magnitude M] where
+structure Network (R T M : Type) [Magnitude T] [Magnitude M] where
   kind : R → Kind
-  connections : List (Connection R M)
+  connections : List (Connection R T M)
 
-def Network.FollowsDale {R M : Type} [Magnitude M] (n : Network R M) : Prop :=
+def Network.FollowsDale {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) : Prop :=
   ∀ c ∈ n.connections, c.sign = n.kind c.source ∨ c.exception = true
