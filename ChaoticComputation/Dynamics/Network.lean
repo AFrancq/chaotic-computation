@@ -80,11 +80,14 @@ def Network.ActivePath {R T M : Type} [Magnitude T] [Magnitude M]
     (n : Network R T M) (active : Activity R) (p : List R) : Prop :=
   n.IsPath p ∧ ∀ r ∈ p, active r
 
-/-- Path `q` inhibits path `p`: where `q` ends, it inhibits some node of `p`.
-Inhibition is carried forward to the end of `q`, so it costs the whole path. -/
+/-- Path `q` inhibits path `p`: some node along `q` inhibits some node of `p`.
+Inhibition is a contributor all along a path (as with interneurons, feedforward
+inhibition and branching axons), not something saved for its end. It is still
+paid for: a node can only inhibit once activation has reached it, which is why
+`PathBoth` requires the inhibiting path to be active. -/
 def Network.PathInhibits {R T M : Type} [Magnitude T] [Magnitude M]
     (n : Network R T M) (q p : List R) : Prop :=
-  ∃ s r, q.getLast? = some s ∧ r ∈ p ∧
+  ∃ s r, s ∈ q ∧ r ∈ p ∧
     ∃ c ∈ n.connections, c.source = s ∧ c.target = r ∧ (Magnitude.zero : M) < c.inhibit
 
 /-- The machine's "both" for a path: the path is active while an active path
@@ -106,4 +109,4 @@ theorem Network.pathBoth_of_both {R T M : Type} [Magnitude T] [Magnitude M]
   · intro x hx
     simp at hx
     rw [hx]; exact hs
-  · exact ⟨c.source, r, rfl, by simp, c, hc, rfl, ht, hi⟩
+  · exact ⟨c.source, r, by simp, by simp, c, hc, rfl, ht, hi⟩

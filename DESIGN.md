@@ -92,8 +92,10 @@ tool used to describe the machine, not a layer of it.
   language. Describing single nodes is a debugging lens; proper descriptions belong to
   paths of activation, read in order.
 - **Paths follow real excitatory connections**, may revisit nodes (loops, where the
-  liar lives), and their order is experienced time. A path inhibits another from its
-  end, so inhibition costs the whole path. Node-level "both" is the one-node case of
+  liar lives), and their order is experienced time. Inhibition contributes all along a
+  path: any node a path has reached can inhibit another path (as with interneurons,
+  feedforward inhibition and branching axons). It is still paid for, because a node
+  only inhibits once activation has reached it. Node-level "both" is the one-node case of
   path-level "both".
 - **The lens is passive and tied down.** It never changes the machine, never treats a
   negation as an activity, and reads exclusion only where real inhibition exists.
