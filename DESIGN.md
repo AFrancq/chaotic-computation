@@ -21,11 +21,17 @@ are outside what its starting point could derive, and that are valued by an
 external judge, which a learner forced to stay consistent could not produce in
 the same time.
 
+## Updating from a zip
+
+Drop the zip in the repo root and run `just unzip`. It never touches `.git` or
+`.lake`, never deletes files, lists any `.lean` files the zip doesn't have, removes
+the zip, and runs `lake build`. Zips are ignored by git.
+
 ## Layout
 
 - `Syntax/` — statements (`Formula`) and what can be formed from what (`Derives`).
   Knows nothing about truth.
-- `Semantics/` — how an observer reads a snapshot of the machine (`Situation`, `Reads`).
+- `Semantics/` — what a snapshot means in the language's terms (`Situation`, `Reads`).
 - `Dynamics/` — the learning machine: abstract strengths and time, plasticity, the network.
 - `Soundness.lean` — connects what the logic can form to what the machine can reach.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
@@ -50,13 +56,13 @@ Two layers carry no claims at all, so "both" does not apply to them: magnitudes
 (quantities, not statements) and external time (physics). Lean itself is the
 tool used to describe the machine, not a layer of it.
 
-
 ## The logic
 
 - **Truth values:** true, false, both. No "neither": when nothing about a statement
   is present, there is no reading at all. "No information" is an input, not a value.
-- **The logic is interpretation.** The network never uses truth labels. Labels are an
-  observer's reading of what is present.
+- **Labels describe; the machine holds.** The network never uses truth labels. Labels
+  describe what is present, but contradictions themselves are in the machine
+  (`Network.Both`), not in how anyone reads it.
 - **Resources, in order (Lambek).** Assumptions are used once (no contraction, which
   blocks Curry's paradox), never thrown away (no weakening), and never reordered (no
   exchange). Two if-thens, `impR` and `impL`.
@@ -134,11 +140,12 @@ which does not by itself give excluded middle.
 
 1. How path descriptions are re-inferred over time (paths, anchoring and causal
    respect are defined; re-inference is not).
-2. One online step: an input arrives, activity flows (a rule is active when
-   something relies on it, directly or through chains?), strengths update, and a new
-   snapshot results. This is what gives reachability its real meaning.
-3. How a network state produces a snapshot (presence from activity, exclusion from
-   inhibition).
+2. One online step: an input arrives, activation moves along paths over (external)
+   time, strengths update with use, and a new state results. This is what gives
+   reachability its real meaning.
+3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
+   but for now a path counts as active when all its nodes are active at once; real
+   timing comes with the online step.
 4. Reuse. Every assumption is used exactly once, so nothing can loop. A constant
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in

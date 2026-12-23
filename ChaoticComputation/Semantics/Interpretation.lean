@@ -4,9 +4,11 @@ import ChaoticComputation.Semantics.Tribool
 /-!
 # Interpretation
 
-The logic is how an observer reads the machine, not something the machine
-itself uses. A `Situation` is a snapshot of the machine: what is present
-(anything active: inputs, beliefs, held contradictions) and what excludes what.
+A `Situation` is a snapshot in the language's terms: what is present (anything
+active: inputs, beliefs, held contradictions) and what excludes what. The machine
+never uses these labels; snapshots are built from it by a lens
+(`Observation.lean`), and contradictions themselves live in the machine
+(`Network.Both`), not in the reading.
 
 From a snapshot, a statement `A` is read as:
 
