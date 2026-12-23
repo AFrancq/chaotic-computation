@@ -121,6 +121,11 @@ tool used to describe the machine, not a layer of it.
   something, so delivery is never promised. If a push got through, it would still get
   through with stronger excitatory connections. (Deterministic for now; a probabilistic
   "fizzles less often" version comes later.)
+- **Learning has a shape, not a formula** (after the BCM model). How much a connection
+  changes depends on how strongly its target responded: weaker below a crossover point,
+  stronger above it, sliding smoothly with no stages. The crossover point moves with the
+  target's recent activity (busy nodes are harder to strengthen), which is
+  metaplasticity. Learning never deletes. Each engine picks its own curve.
 - **The contract is goal-neutral.** Creativity is this project's aim, but it lives in
   the judge and in engine choices, never in the contract, so others can run the same
   machine toward other objectives.
@@ -165,8 +170,11 @@ which does not by itself give excluded middle.
    respect are defined; re-inference is not).
 2. Finish the executor contract. So far: inputs are instant events at input nodes,
    external time composes, and activation only travels real paths. Also required now: conflict
-   takes time, and stronger connections fizzle less. Still needed: that strengths
-   change with use, possibly a probabilistic fizzling rule, and connecting executors to
+   takes time, and stronger connections fizzle less. Learning now has a required shape
+   (`LearningRule`). Still needed: that each run actually applies it (once response and
+   timing are defined), timing effects (a push just before the target responds counts
+   more), a rule for how conflict builds inhibition, that learning must actually change
+   something, possibly a probabilistic fizzling rule, and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real

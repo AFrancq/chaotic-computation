@@ -57,3 +57,45 @@ theorem Plasticity.decay_comm {T M : Type} [Magnitude T] [Magnitude M]
     (p : Plasticity T M) (s t : T) (x : M) :
     p.decay s (p.decay t x) = p.decay t (p.decay s x) := by
   rw [← p.decay_add, Magnitude.add_comm s t, p.decay_add]
+
+/-- The shape of learning from use (after the BCM model), without fixing a curve.
+
+How much a connection changes depends on how strongly its **target responded**.
+Below a crossover point the connection weakens; above it, it strengthens; and the
+change slides with the response rather than coming in stages. The crossover point
+itself **moves with the target's recent activity**: a busy node is harder to
+strengthen, a quiet one easier. That moving threshold is metaplasticity: the rule
+changes with history.
+
+Not captured yet: timing (a push just before the target responds counting more
+than one just after), and a requirement that learning actually changes anything
+(the do-nothing rule still passes, as `LearningRule.still` shows). -/
+structure LearningRule (M : Type) [Magnitude M] where
+  /-- The crossover point, given the target's recent activity. -/
+  threshold : M → M
+  /-- New strength, given current strength, the target's response, and the
+  crossover point. -/
+  update : M → M → M → M
+  /-- Below the crossover point, a connection never grows. -/
+  below_weakens : ∀ w y θ : M, y < θ → update w y θ ≤ w
+  /-- Above the crossover point, a connection never shrinks. -/
+  above_strengthens : ∀ w y θ : M, θ < y → w ≤ update w y θ
+  /-- A stronger response never gives less strengthening: the change slides with
+  the response, with no stages. -/
+  monotone_response : ∀ w y y' θ : M, y ≤ y' → update w y θ ≤ update w y' θ
+  /-- The busier a node has been, the higher its crossover point. -/
+  threshold_slides : ∀ h h' : M, h ≤ h' → threshold h ≤ threshold h'
+  /-- Learning never deletes: a connection that exists stays above zero. -/
+  stays_positive : ∀ w y θ : M, (Magnitude.zero : M) < w →
+    (Magnitude.zero : M) < update w y θ
+
+/-- The rule where nothing ever changes. It satisfies the shape, which shows the
+shape is consistent, and that it doesn't yet force learning to happen. -/
+def LearningRule.still (M : Type) [Magnitude M] : LearningRule M where
+  threshold := fun h => h
+  update := fun w _ _ => w
+  below_weakens := fun w _ _ _ => Magnitude.le_refl w
+  above_strengthens := fun w _ _ _ => Magnitude.le_refl w
+  monotone_response := fun w _ _ _ _ => Magnitude.le_refl w
+  threshold_slides := fun _ _ h => h
+  stays_positive := fun _ _ _ h => h

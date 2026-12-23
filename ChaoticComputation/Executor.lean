@@ -41,6 +41,12 @@ netted, extra excitation can't be cancelled by the extra inhibition it might tri
 elsewhere. (This is the deterministic version; a probabilistic one, where stronger
 connections fizzle *less often*, needs probability theory and comes later.)
 
+Strengths change with use according to a `LearningRule` the executor supplies:
+change depends smoothly on how strongly the target responded, weakening below a
+crossover point and strengthening above it, and the crossover point slides with
+the target's recent activity. Requiring that each run actually applies the rule
+comes once response and timing are defined.
+
 The contract stays neutral about goals. Objectives (creativity, accuracy,
 efficiency) belong to an outside judge, never to the contract.
 
@@ -97,6 +103,9 @@ structure Executor (R T M : Type) [Magnitude T] [Magnitude M] where
   inputs : R → Prop
   receive : MachineState R T M → R → MachineState R T M
   run : T → MachineState R T M → MachineState R T M
+  /-- How strengths change with use. Every executor must supply a rule of this
+  shape; each may pick its own curve. -/
+  learning : LearningRule M
 
 /-- The contract every executor must satisfy. -/
 structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
@@ -134,6 +143,7 @@ def Executor.inert (R T M : Type) [Magnitude T] [Magnitude M] : Executor R T M w
   inputs := fun _ => True
   receive := fun s r => { s with active := fun x => x = r ∨ s.active x }
   run := fun _ s => s
+  learning := LearningRule.still M
 
 /-- The inert machine satisfies the contract, so the contract is consistent, and
 also too weak on its own: it doesn't yet require anything to spread. -/
