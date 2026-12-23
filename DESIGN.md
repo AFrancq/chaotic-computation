@@ -34,6 +34,8 @@ the zip, and runs `lake build`. Zips are ignored by git.
 - `Semantics/` — what a snapshot means in the language's terms (`Situation`, `Reads`).
 - `Dynamics/` — the learning machine: abstract strengths and time, plasticity, the network.
 - `Soundness.lean` — connects what the logic can form to what the machine can reach.
+- `Executor.lean` — the contract any executor (anything that runs the language)
+  must satisfy. It doesn't pick a firing rule.
 - `Observation.lean` — a debugging lens for viewing the machine in the language's
   terms. The logic does not live here, and contradictions do not come from here.
 
@@ -105,6 +107,9 @@ tool used to describe the machine, not a layer of it.
   path-level "both".
 - **The lens is passive and tied down.** It never changes the machine, never treats a
   negation as an activity, and reads exclusion only where real inhibition exists.
+- **No netting.** A node's excitatory and inhibitory drives are kept as two separate
+  quantities, and `Magnitude` has no subtraction, so an executor written for every kind
+  of magnitude cannot cancel them out by subtracting.
 - **Describing and judging are separate.** The lens describes what the machine does;
   a separate judge (fitness, loss) evaluates it.
 - **Decay never reaches zero.** Forgetting is fading and overwriting; deletion only
@@ -124,6 +129,10 @@ tool used to describe the machine, not a layer of it.
 ## How the pieces map onto a programming language
 
 - `Derives` is the language's meaning: what can be derived from what.
+- An **executor** is anything that runs it, like a database engine running SQL. A
+  brain, very theoretically, is one executor that evolution landed on; a crude
+  simulation could be another. The spec states a contract (`Executor.Lawful`) that
+  every executor must meet, and never picks a firing rule.
 - The network is the runtime's search strategy: which rules get tried, guided by
   learned strengths.
 - Plasticity is the runtime learning how to search.
@@ -140,9 +149,12 @@ which does not by itself give excluded middle.
 
 1. How path descriptions are re-inferred over time (paths, anchoring and causal
    respect are defined; re-inference is not).
-2. One online step: an input arrives, activation moves along paths over (external)
-   time, strengths update with use, and a new state results. This is what gives
-   reachability its real meaning.
+2. Finish the executor contract. So far: inputs are instant events at input nodes,
+   external time composes, and activation only travels real paths. Still needed:
+   that activation actually spreads (an inert machine currently passes), that
+   strengths change with use, whether comparing excitation against inhibition and
+   letting the larger win should be forbidden, and connecting executors to
+   `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real
    timing comes with the online step.
@@ -155,7 +167,8 @@ which does not by itself give excluded middle.
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).
-8. Whether external time needs completeness.
+8. Whether external time needs completeness (likely yes, since activation moves
+   continuously).
 
 ## Proofs worth adding later
 
