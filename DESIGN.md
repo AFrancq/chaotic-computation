@@ -89,7 +89,8 @@ tool used to describe the machine, not a layer of it.
 
 ## The machine
 
-- **Strength comes from use** (Hebbian), not correctness. Wrong rules can be learned.
+- **Strength comes from activity** (Hebbian, BCM-shaped), not correctness. Wrong rules
+  can be learned.
 - **Strengths and time are abstract** (axioms first, number systems later).
 - **Two times.** External time is physics: numeric, commutative, continuous (dense
   for now). Experienced time is not a number: it is the order of activity. Combining
@@ -121,11 +122,23 @@ tool used to describe the machine, not a layer of it.
   something, so delivery is never promised. If a push got through, it would still get
   through with stronger excitatory connections. (Deterministic for now; a probabilistic
   "fizzles less often" version comes later.)
-- **Learning has a shape, not a formula** (after the BCM model). How much a connection
-  changes depends on how strongly its target responded: weaker below a crossover point,
+- **A node's response over time** has three parts, like a neuron's voltage, spikes and
+  lingering calcium: its drives (excitation and inhibition, separate), whether it is
+  active, and a slow trace of recent activity. Activity builds trace; quiet lets it fade.
+- **Three strengths per connection:** excitatory, inhibitory and modulatory. Modulators
+  (like serotonin) are just nodes whose outgoing connections are mostly modulatory; they
+  tune how targets respond and learn. This is the modulation channel through which
+  self-rewriting could emerge.
+- **Forgetting and learning are separate.** Each connection's `Plasticity` only fades it
+  over external time. Strengthening and weakening come from the learning rule.
+- **Learning has a shape, not a formula** (after the BCM model), and every run must
+  apply it. How much a connection changes depends on how strongly its target responded: weaker below a crossover point,
   stronger above it, sliding smoothly with no stages. The crossover point moves with the
   target's recent activity (busy nodes are harder to strengthen), which is
-  metaplasticity. Learning never deletes. Each engine picks its own curve.
+  metaplasticity; modulation can shift it either way. Learning never deletes. Each
+  engine picks its own curve.
+- **Conflict builds inhibition.** While both ends of an inhibitory connection are active,
+  its inhibition does not shrink.
 - **The contract is goal-neutral.** Creativity is this project's aim, but it lives in
   the judge and in engine choices, never in the contract, so others can run the same
   machine toward other objectives.
@@ -170,11 +183,12 @@ which does not by itself give excluded middle.
    respect are defined; re-inference is not).
 2. Finish the executor contract. So far: inputs are instant events at input nodes,
    external time composes, and activation only travels real paths. Also required now: conflict
-   takes time, and stronger connections fizzle less. Learning now has a required shape
-   (`LearningRule`). Still needed: that each run actually applies it (once response and
-   timing are defined), timing effects (a push just before the target responds counts
-   more), a rule for how conflict builds inhibition, that learning must actually change
-   something, possibly a probabilistic fizzling rule, and connecting executors to
+   takes time, and stronger connections fizzle less. Learning has a required shape
+   and every run must apply it; conflict builds inhibition; nodes keep a trace; modulation
+   is real. Still needed: **timing** (needs a record of when nodes fired); **ruling out
+   the do-nothing machine**, which clashes with fizzling (delivery is never promised, so
+   "everything fizzles" is allowed) and needs either "strong enough connections always
+   deliver" or probabilistic fizzling; growth of new connections and nodes; and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real
@@ -183,8 +197,8 @@ which does not by itself give excluded middle.
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. The modulation channel; growth under capacity pressure, including new nodes
-   formed from conflicting structures (where novelty would come from).
+5. Growth under capacity pressure, including new nodes formed from conflicting
+   structures (where novelty would come from).
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).

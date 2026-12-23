@@ -4,10 +4,12 @@ import ChaoticComputation.Dynamics.Magnitude
 # The network
 
 Rules are nodes (a blank type `R` for now), and strengths live on connections
-between them. Nothing is classified: there are no excitatory or inhibitory
-"kinds". Each connection carries an excitatory and an inhibitory magnitude, so
-a connection can be mostly one, mostly the other, or strongly both (as with
-co-release). Dale's principle becomes a pattern you can measure in a network,
+between them. Nothing is classified: there are no excitatory, inhibitory or
+modulatory "kinds". Each connection carries all three magnitudes, so a
+connection can be mostly one, a mix, or strongly both excitatory and
+inhibitory (as with co-release). Modulators are just nodes whose outgoing
+connections are mostly modulatory, the way serotonin comes from ordinary
+neurons that broadcast it widely. Dale's principle becomes a pattern you can measure in a network,
 not a rule it must obey.
 
 Nothing here is deleted by normal learning; forgetting is decay and
@@ -23,15 +25,19 @@ nodes and paths ran, in what sequence. Only external (physical) time is a
 
 -/
 
-/-- A connection from one rule to another, with separate excitatory and
-inhibitory strengths, each with its own plasticity. -/
+/-- A connection from one node to another, with three separate strengths:
+excitatory (pushes activity), inhibitory (marks conflict), and modulatory (tunes
+how the target responds and learns, like serotonin), each with its own fading. A
+connection can carry any mix of the three; nothing is classified. -/
 structure Connection (R T M : Type) [Magnitude T] [Magnitude M] where
   source : R
   target : R
   excite : M
   inhibit : M
+  modulate : M
   excitePlasticity : Plasticity T M
   inhibitPlasticity : Plasticity T M
+  modulatePlasticity : Plasticity T M
 
 /-- A network is its connections. -/
 structure Network (R T M : Type) [Magnitude T] [Magnitude M] where

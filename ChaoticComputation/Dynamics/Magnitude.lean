@@ -37,14 +37,12 @@ class Magnitude (M : Type) extends Add M, LE M, LT M where
   /-- There is something above zero (time can pass; strengths can be real). -/
   exists_pos : ∃ a : M, zero < a
 
-/-- How a connection changes: `grow` at each use (an instant event), `decay`
-continuously over time. Decay never reaches zero: forgetting is fading, not
-deletion. Each connection carries its own `Plasticity`, so changing these maps
-is how metaplasticity would work. -/
+/-- How a connection fades over external time when nothing is happening:
+`decay` never reaches zero, so forgetting is fading, not deletion. Each
+connection carries its own `Plasticity`. Strengthening and weakening from
+activity are not here: they follow the executor's `LearningRule`. -/
 structure Plasticity (T M : Type) [Magnitude T] [Magnitude M] where
-  grow : M → M
   decay : T → M → M
-  grow_gt : ∀ x : M, x < grow x
   decay_zero : ∀ x : M, decay (Magnitude.zero : T) x = x
   decay_add : ∀ (s t : T) (x : M), decay (s + t) x = decay s (decay t x)
   decay_lt : ∀ (t : T) (x : M),
@@ -60,19 +58,22 @@ theorem Plasticity.decay_comm {T M : Type} [Magnitude T] [Magnitude M]
 
 /-- The shape of learning from use (after the BCM model), without fixing a curve.
 
-How much a connection changes depends on how strongly its **target responded**.
+How much a connection changes depends on how strongly its **target responded**,
+measured by the target's slow trace of recent activity (like lingering calcium).
 Below a crossover point the connection weakens; above it, it strengthens; and the
 change slides with the response rather than coming in stages. The crossover point
 itself **moves with the target's recent activity**: a busy node is harder to
 strengthen, a quiet one easier. That moving threshold is metaplasticity: the rule
-changes with history.
+changes with history. **Modulation** (like serotonin or dopamine) can also shift
+the crossover point, in either direction.
 
 Not captured yet: timing (a push just before the target responds counting more
 than one just after), and a requirement that learning actually changes anything
 (the do-nothing rule still passes, as `LearningRule.still` shows). -/
 structure LearningRule (M : Type) [Magnitude M] where
-  /-- The crossover point, given the target's recent activity. -/
-  threshold : M → M
+  /-- The crossover point, given the target's recent activity (its trace) and
+  the modulation reaching it. -/
+  threshold : M → M → M
   /-- New strength, given current strength, the target's response, and the
   crossover point. -/
   update : M → M → M → M
@@ -83,8 +84,9 @@ structure LearningRule (M : Type) [Magnitude M] where
   /-- A stronger response never gives less strengthening: the change slides with
   the response, with no stages. -/
   monotone_response : ∀ w y y' θ : M, y ≤ y' → update w y θ ≤ update w y' θ
-  /-- The busier a node has been, the higher its crossover point. -/
-  threshold_slides : ∀ h h' : M, h ≤ h' → threshold h ≤ threshold h'
+  /-- The busier a node has been, the higher its crossover point (for the same
+  modulation). Modulation may move it either way. -/
+  threshold_slides : ∀ h h' m : M, h ≤ h' → threshold h m ≤ threshold h' m
   /-- Learning never deletes: a connection that exists stays above zero. -/
   stays_positive : ∀ w y θ : M, (Magnitude.zero : M) < w →
     (Magnitude.zero : M) < update w y θ
@@ -92,10 +94,10 @@ structure LearningRule (M : Type) [Magnitude M] where
 /-- The rule where nothing ever changes. It satisfies the shape, which shows the
 shape is consistent, and that it doesn't yet force learning to happen. -/
 def LearningRule.still (M : Type) [Magnitude M] : LearningRule M where
-  threshold := fun h => h
+  threshold := fun h _ => h
   update := fun w _ _ => w
   below_weakens := fun w _ _ _ => Magnitude.le_refl w
   above_strengthens := fun w _ _ _ => Magnitude.le_refl w
   monotone_response := fun w _ _ _ _ => Magnitude.le_refl w
-  threshold_slides := fun _ _ h => h
+  threshold_slides := fun _ _ _ h => h
   stays_positive := fun _ _ _ h => h

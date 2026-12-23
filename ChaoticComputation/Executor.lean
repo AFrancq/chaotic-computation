@@ -41,27 +41,48 @@ netted, extra excitation can't be cancelled by the extra inhibition it might tri
 elsewhere. (This is the deterministic version; a probabilistic one, where stronger
 connections fizzle *less often*, needs probability theory and comes later.)
 
-Strengths change with use according to a `LearningRule` the executor supplies:
-change depends smoothly on how strongly the target responded, weakening below a
-crossover point and strengthening above it, and the crossover point slides with
-the target's recent activity. Requiring that each run actually applies the rule
-comes once response and timing are defined.
+**A node's response over time** has three parts, like a neuron's voltage, spikes
+and lingering calcium: its drives (excitation and inhibition, separate), whether it
+is active, and a slow **trace** of recent activity. Activity builds trace; quiet
+lets it fade. **Modulation** (like serotonin) arrives only through real
+modulatory connections and tunes how a node learns.
+
+**Learning is applied.** Each executor supplies a `LearningRule`, and every run
+must move each connection in the direction that rule says: strengthen when the
+target's trace ends above the crossover point, weaken when below. The crossover
+point comes from the target's earlier trace and the modulation reaching it.
+**Conflict builds inhibition**: while both ends of an inhibitory connection are
+active, its inhibition does not shrink.
+
+Two things are still open. **Timing** (a push just before the target fires
+counting more) needs a record of when nodes fired, which the state doesn't keep
+yet. And **ruling out the do-nothing machine** runs into fizzling: because
+delivery is never promised, "everything always fizzles" is technically allowed.
+Closing that needs either a rule that strong enough connections always deliver,
+or the probabilistic version of fizzling.
 
 The contract stays neutral about goals. Objectives (creativity, accuracy,
 efficiency) belong to an outside judge, never to the contract.
 
-The contract is deliberately weak so far: `inert_lawful` shows a machine where
-nothing ever spreads satisfies it. Requirements that activation actually spreads,
-and that strengths change with use, come next.
+`inert_lawful` shows a machine where nothing ever happens still satisfies the
+contract. That proves the contract is consistent, and shows the gap above.
 -/
 
-/-- The state of a machine: its network, which nodes are active, and each
-node's excitatory and inhibitory drive, kept separate. -/
+/-- The state of a machine: its network, and each node's response, which has
+three parts (like a neuron's voltage, spikes and lingering calcium):
+
+* its **drives**: excitation and inhibition arriving now, kept separate;
+* whether it is **active** (firing);
+* its **trace**: a slow memory of its recent activity, which drives learning;
+
+plus the **modulation** reaching it, which tunes how it responds and learns. -/
 structure MachineState (R T M : Type) [Magnitude T] [Magnitude M] where
   network : Network R T M
   active : Activity R
   excitation : R → M
   inhibition : R → M
+  trace : R → M
+  modulation : R → M
 
 /-- `a` reaches `b`: a chain of real excitatory links (possibly empty). -/
 inductive Network.Reaches {R T M : Type} [Magnitude T] [Magnitude M]
@@ -87,7 +108,9 @@ inductive Pointwise {α β : Type} (P : α → β → Prop) : List α → List �
 def Connection.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
     (c c' : Connection R T M) : Prop :=
   c.source = c'.source ∧ c.target = c'.target ∧ c.inhibit = c'.inhibit ∧
+    c.modulate = c'.modulate ∧
     c.excitePlasticity = c'.excitePlasticity ∧ c.inhibitPlasticity = c'.inhibitPlasticity ∧
+    c.modulatePlasticity = c'.modulatePlasticity ∧
     c.excite ≤ c'.excite
 
 /-- `s'` is `s` with every excitatory connection at least as strong, and nothing
@@ -95,7 +118,19 @@ else changed. -/
 def MachineState.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
     (s s' : MachineState R T M) : Prop :=
   s'.active = s.active ∧ s'.excitation = s.excitation ∧ s'.inhibition = s.inhibition ∧
+    s'.trace = s.trace ∧ s'.modulation = s.modulation ∧
     Pointwise Connection.ExciteLE s.network.connections s'.network.connections
+
+/-- A list related to itself item by item, when the relation holds for every item. -/
+theorem Pointwise.refl {α : Type} {P : α → α → Prop} (h : ∀ a, P a a) :
+    ∀ l : List α, Pointwise P l l
+  | [] => .nil
+  | a :: as => .cons (h a) (Pointwise.refl h as)
+
+/-- `c'` is `c` with possibly different strengths, but the same two ends. -/
+def Connection.SameEnds {R T M : Type} [Magnitude T] [Magnitude M]
+    (c c' : Connection R T M) : Prop :=
+  c.source = c'.source ∧ c.target = c'.target
 
 /-- An executor: which nodes are inputs, what happens when an input arrives,
 and how the machine runs over external time. -/
@@ -134,6 +169,36 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   stronger_fizzles_less : ∀ (s s' : MachineState R T M) (t : T) r, s.ExciteLE s' →
     (Magnitude.zero : M) < (E.run t s).excitation r →
     (Magnitude.zero : M) < (E.run t s').excitation r
+  /-- Running changes strengths but never which connections exist. (Growth of
+  new connections and nodes comes later.) -/
+  same_ends : ∀ s (t : T), Pointwise Connection.SameEnds
+    s.network.connections (E.run t s).network.connections
+  /-- A node that stays active never loses trace: activity builds memory. -/
+  trace_builds : ∀ s (t : T) r, s.active r → (E.run t s).active r →
+    s.trace r ≤ (E.run t s).trace r
+  /-- A node that stays quiet never gains trace: memory fades without activity. -/
+  trace_fades : ∀ s (t : T) r, ¬ s.active r → ¬ (E.run t s).active r →
+    (E.run t s).trace r ≤ s.trace r
+  /-- Modulation only arrives through real modulatory connections. -/
+  modulation_real : ∀ s (t : T) r,
+    (Magnitude.zero : M) < (E.run t s).modulation r →
+    (Magnitude.zero : M) < s.modulation r ∨
+      ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.modulate
+  /-- Learning is applied: each connection moves in the direction its learning
+  rule says, judged by how its target's trace compares with the crossover point
+  (set by the target's earlier trace and the modulation reaching it). -/
+  learning_applied : ∀ s (t : T), Pointwise
+    (fun c c' =>
+      let θ := E.learning.threshold (s.trace c.target) (s.modulation c.target)
+      let y := (E.run t s).trace c.target
+      (θ < y → c.excite ≤ c'.excite) ∧ (y < θ → c'.excite ≤ c.excite))
+    s.network.connections (E.run t s).network.connections
+  /-- Conflict builds inhibition: while both ends of an inhibitory connection are
+  active (a both state), its inhibitory strength does not shrink. -/
+  conflict_builds_inhibition : ∀ s (t : T), Pointwise
+    (fun c c' => s.active c.source → s.active c.target →
+      (Magnitude.zero : M) < c.inhibit → c.inhibit ≤ c'.inhibit)
+    s.network.connections (E.run t s).network.connections
   /-- Activation only travels real paths. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
     ∃ a, s.active a ∧ s.network.Reaches a r
@@ -161,6 +226,15 @@ theorem Executor.inert_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
   conflict_takes_time := fun _ _ h =>
     let ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
     ⟨δ, hδ, fun _ _ => h⟩
+  same_ends := fun s _ => Pointwise.refl (fun _ => ⟨rfl, rfl⟩) s.network.connections
+  trace_builds := fun _ _ r _ _ => Magnitude.le_refl _
+  trace_fades := fun _ _ r _ _ => Magnitude.le_refl _
+  modulation_real := fun _ _ _ h => Or.inl h
+  learning_applied := fun s _ =>
+    Pointwise.refl (fun _ => ⟨fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩)
+      s.network.connections
+  conflict_builds_inhibition := fun s _ =>
+    Pointwise.refl (fun _ _ _ _ => Magnitude.le_refl _) s.network.connections
   real_paths := fun _ _ r h => ⟨r, h, .refl r⟩
 
 /-- Running twice in a row still only activates things reachable from what was
