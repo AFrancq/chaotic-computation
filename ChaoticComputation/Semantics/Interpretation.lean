@@ -72,16 +72,19 @@ theorem Reads.unique {α : Type} {s : Situation α} {A : Formula α} {v w : Trib
     (hv : Reads s A v) (hw : Reads s A w) : v = w := by
   cases hv <;> cases hw <;> first | rfl | contradiction
 
-/-- Anything in scope has a reading. -/
-theorem Reads.exists_of_inScope {α : Type} {s : Situation α} {A : Formula α}
-    (h : s.InScope A) : ∃ v, Reads s A v := by
-  by_cases hp : s.present A <;> by_cases he : s.Excluded A
-  · exact ⟨.both, .asBoth hp he⟩
-  · exact ⟨.true, .asTrue hp he⟩
-  · exact ⟨.false, .asFalse hp he⟩
-  · cases h with
-    | inl h => exact absurd h hp
-    | inr h => exact absurd h he
+/-- No neither: an in-scope statement can never be left without a reading. This
+rules out a gap without claiming to compute which reading it gets, so it needs no
+classical logic. -/
+theorem Reads.no_gap {α : Type} {s : Situation α} {A : Formula α}
+    (h : s.InScope A) : ¬ ∀ v, ¬ Reads s A v := by
+  intro hnone
+  cases h with
+  | inl hp =>
+    have hne : ¬ s.Excluded A := fun he => hnone .both (.asBoth hp he)
+    exact hnone .true (.asTrue hp hne)
+  | inr he =>
+    have hnp : ¬ s.present A := fun hp => hnone .both (.asBoth hp he)
+    exact hnone .false (.asFalse hnp he)
 
 /-- If something excluding `A` is present, then "not A" is present. -/
 theorem Situation.present_not_of_excluded {α : Type} (s : Situation α) {A : Formula α}

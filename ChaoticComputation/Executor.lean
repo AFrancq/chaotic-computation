@@ -222,9 +222,9 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
 To show the contract can be met at all, here is about the simplest machine that
 does: whenever any time passes, every node fed by an excitatory connection
 receives some excitation, and nothing else changes. It is not a brain-like
-engine, just proof that the requirements don't contradict each other. It uses
-classical choice, only to pick some positive value and to decide which nodes are
-fed. -/
+engine, just proof that the requirements don't contradict each other. It is
+handed a positive value and a way to check which nodes are fed, so it needs no
+classical logic. -/
 
 theorem Magnitude.lt_of_lt_of_le {M : Type} [Magnitude M] {a b c : M}
     (h1 : a < b) (h2 : b ≤ c) : a < c := by
@@ -261,29 +261,20 @@ theorem Pointwise.exists_of_mem {α β : Type} {P : α → β → Prop}
     · obtain ⟨b, hb, hP⟩ := ih hmem
       exact ⟨b, by simp [hb], hP⟩
 
-/-- Some positive value. -/
-noncomputable def Magnitude.somePos (M : Type) [Magnitude M] : M :=
-  Classical.choose (Magnitude.exists_pos (M := M))
-
-theorem Magnitude.somePos_pos (M : Type) [Magnitude M] :
-    (Magnitude.zero : M) < Magnitude.somePos M :=
-  Classical.choose_spec (Magnitude.exists_pos (M := M))
-
 /-- Node `r` is fed by some excitatory connection. -/
 def MachineState.Fed {R T M : Type} [Magnitude T] [Magnitude M]
     (s : MachineState R T M) (r : R) : Prop :=
   ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.excite
 
-open Classical in
-/-- Every fed node receives some excitation; nothing else changes. -/
-noncomputable def MachineState.push {R T M : Type} [Magnitude T] [Magnitude M]
-    (s : MachineState R T M) : MachineState R T M :=
-  { s with excitation := fun r => if s.Fed r then Magnitude.somePos M else s.excitation r }
+/-- Every fed node receives excitation `a`; nothing else changes. -/
+def MachineState.push {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) (a : M) [DecidablePred s.Fed] : MachineState R T M :=
+  { s with excitation := fun r => if s.Fed r then a else s.excitation r }
 
 theorem MachineState.push_excitation {R T M : Type} [Magnitude T] [Magnitude M]
-    (s : MachineState R T M) (r : R) :
-    (s.Fed r ∧ s.push.excitation r = Magnitude.somePos M) ∨
-      (¬ s.Fed r ∧ s.push.excitation r = s.excitation r) := by
+    (s : MachineState R T M) (a : M) [DecidablePred s.Fed] (r : R) :
+    (s.Fed r ∧ (s.push a).excitation r = a) ∨
+      (¬ s.Fed r ∧ (s.push a).excitation r = s.excitation r) := by
   unfold MachineState.push
   by_cases h : s.Fed r
   · left; exact ⟨h, by simp [h]⟩
@@ -297,65 +288,75 @@ theorem MachineState.ext' {R T M : Type} [Magnitude T] [Magnitude M]
   cases s₁; cases s₂; simp only at hn ha he hi ht hm; subst hn ha he hi ht hm; rfl
 
 theorem MachineState.push_push {R T M : Type} [Magnitude T] [Magnitude M]
-    (s : MachineState R T M) : s.push.push = s.push := by
-  have hexc : s.push.push.excitation = s.push.excitation := by
+    [hF : ∀ s : MachineState R T M, DecidablePred s.Fed]
+    (s : MachineState R T M) (a : M) : (s.push a).push a = s.push a := by
+  have hexc : ((s.push a).push a).excitation = (s.push a).excitation := by
     funext r
-    rcases MachineState.push_excitation s.push r with ⟨hf, e⟩ | ⟨_, e⟩
+    rcases MachineState.push_excitation (s.push a) a r with ⟨hf, e⟩ | ⟨_, e⟩
     · rw [e]
-      rcases MachineState.push_excitation s r with ⟨_, e2⟩ | ⟨hnf, _⟩
+      rcases MachineState.push_excitation s a r with ⟨_, e2⟩ | ⟨hnf, _⟩
       · exact e2.symm
       · exact absurd hf hnf
     · exact e
-  exact MachineState.ext' (s₁ := s.push.push) (s₂ := s.push) rfl rfl hexc rfl rfl rfl
+  exact MachineState.ext' (s₁ := (s.push a).push a) (s₂ := s.push a) rfl rfl hexc rfl rfl rfl
 
-open Classical in
-/-- The minimal machine. -/
-noncomputable def Executor.minimal (R T M : Type) [Magnitude T] [Magnitude M] :
-    Executor R T M where
+/-- The minimal machine, given a value `a` to deliver. -/
+def Executor.minimal (R T M : Type) [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] (a : M) : Executor R T M where
   inputs := fun _ => True
   receive := fun s r => { s with active := fun x => x = r ∨ s.active x }
-  run := fun t s => if t = Magnitude.zero then s else s.push
+  run := fun t s => if t = Magnitude.zero then s else s.push a
   learning := LearningRule.still M
 
-theorem Executor.minimal_run {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_run {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (t : T) (s : MachineState R T M) :
-    (Executor.minimal R T M).run t s = s ∨ (Executor.minimal R T M).run t s = s.push := by
+    (Executor.minimal R T M a).run t s = s ∨ (Executor.minimal R T M a).run t s = s.push a := by
   unfold Executor.minimal
   by_cases h : t = Magnitude.zero <;> simp [h]
 
-theorem Executor.minimal_network {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_network {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M).run t s).network = s.network := by
+    ((Executor.minimal R T M a).run t s).network = s.network := by
   rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
 
-theorem Executor.minimal_active {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_active {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M).run t s).active = s.active := by
+    ((Executor.minimal R T M a).run t s).active = s.active := by
   rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
 
-theorem Executor.minimal_trace {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_trace {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M).run t s).trace = s.trace := by
+    ((Executor.minimal R T M a).run t s).trace = s.trace := by
   rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
 
-theorem Executor.minimal_modulation {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_modulation {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M).run t s).modulation = s.modulation := by
+    ((Executor.minimal R T M a).run t s).modulation = s.modulation := by
   rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
 
-theorem Executor.minimal_run_pos {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_run_pos {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     {t : T} (ht : t ≠ Magnitude.zero) (s : MachineState R T M) :
-    (Executor.minimal R T M).run t s = s.push := by
+    (Executor.minimal R T M a).run t s = s.push a := by
   unfold Executor.minimal; simp [ht]
 
-theorem Executor.minimal_run_zero {R T M : Type} [Magnitude T] [Magnitude M]
+theorem Executor.minimal_run_zero {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
     (s : MachineState R T M) :
-    (Executor.minimal R T M).run Magnitude.zero s = s := by
+    (Executor.minimal R T M a).run Magnitude.zero s = s := by
   unfold Executor.minimal; simp
 
-/-- The minimal machine meets the whole contract. -/
-theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
-    (Executor.minimal R T M).Lawful where
+/-- The minimal machine meets the whole contract, as long as it delivers a
+positive value. -/
+theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [DecidableEq T]
+    [∀ s : MachineState R T M, DecidablePred s.Fed] (a : M)
+    (ha : (Magnitude.zero : M) < a) :
+    (Executor.minimal R T M a).Lawful where
   receive_active := fun _ _ _ => Or.inl rfl
   receive_others := fun _ _ _ _ hx => ⟨fun h => h.resolve_left hx, Or.inr⟩
   receive_network := fun _ _ _ => rfl
@@ -381,10 +382,10 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
       rw [Executor.minimal_run_zero] at hpos ⊢
       rw [hexc]; exact hpos
     · rw [Executor.minimal_run_pos ht] at hpos ⊢
-      rcases MachineState.push_excitation s' r with ⟨_, e⟩ | ⟨hnf, e⟩
-      · rw [e]; exact Magnitude.somePos_pos M
+      rcases MachineState.push_excitation s' a r with ⟨_, e⟩ | ⟨hnf, e⟩
+      · rw [e]; exact ha
       · rw [e, hexc]
-        rcases MachineState.push_excitation s r with ⟨hf, _⟩ | ⟨_, e2⟩
+        rcases MachineState.push_excitation s a r with ⟨hf, _⟩ | ⟨_, e2⟩
         · exfalso; apply hnf
           obtain ⟨c, hc, hct, hce⟩ := hf
           obtain ⟨c', hc', _, hT, _, _, _, _, _, hle⟩ := hpw.exists_of_mem hc
@@ -419,15 +420,16 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
     by_cases ht : t = Magnitude.zero
     · subst ht; rw [Executor.minimal_run_zero] at h; exact Or.inl h
     · rw [Executor.minimal_run_pos ht] at h
-      rcases MachineState.push_excitation s r with ⟨hf, _⟩ | ⟨_, e⟩
+      rcases MachineState.push_excitation s a r with ⟨hf, _⟩ | ⟨_, e⟩
       · exact Or.inr hf
       · rw [e] at h; exact Or.inl h
   eventually_delivers := by
     intro s c hc hpos _
-    refine ⟨Magnitude.somePos T, ?_⟩
-    rw [Executor.minimal_run_pos (Magnitude.ne_zero_of_pos (Magnitude.somePos_pos T))]
-    rcases MachineState.push_excitation s c.target with ⟨_, e⟩ | ⟨hnf, _⟩
-    · rw [e]; exact Magnitude.somePos_pos M
+    obtain ⟨τ, hτ⟩ := (Magnitude.exists_pos : ∃ x : T, Magnitude.zero < x)
+    refine ⟨τ, ?_⟩
+    rw [Executor.minimal_run_pos (Magnitude.ne_zero_of_pos hτ)]
+    rcases MachineState.push_excitation s a c.target with ⟨_, e⟩ | ⟨hnf, _⟩
+    · rw [e]; exact ha
     · exact absurd ⟨c, hc, rfl, hpos⟩ hnf
   real_paths := by
     intro s t r h

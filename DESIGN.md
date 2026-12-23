@@ -176,12 +176,18 @@ tool used to describe the machine, not a layer of it.
 ## Classical vs constructive
 
 Lean's core logic is constructive; classical reasoning only enters through extra
-axioms. `#print axioms <name>` shows which a theorem uses. As of now, the only theorems using `Classical.choice` are
-`Reads.exists_of_inScope` (because of `by_cases`) and the facts about the minimal
-example machine (which picks a positive value and decides which nodes are fed). The
-contract itself uses none.
-Everything else uses no axioms, or only `propext` (propositional extensionality),
-which does not by itself give excluded middle.
+axioms. `#print axioms <name>` shows which a theorem uses. **No theorem in the project
+uses classical logic.** Some use `propext` (equivalent statements can be swapped) or
+`Quot.sound` (which gives function extensionality: functions that agree everywhere are
+equal); neither gives excluded middle.
+
+Two choices keep it that way:
+
+- "No neither" is stated as `Reads.no_gap`: an in-scope statement can never be left
+  without a reading. It rules out the gap without computing which reading applies,
+  since deciding presence on a continuum isn't always possible.
+- The minimal example machine is handed a positive value and a way to check which
+  nodes are fed, instead of assuming them.
 
 ## Open
 
