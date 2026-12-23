@@ -54,7 +54,7 @@ that carries content can hold "both" by itself:
 | Connections | one connection can be strongly excitatory and inhibitory at once | `Connection` |
 | The machine | a node, or a whole path, active while something active inhibits it | `Network.Both`, `Network.PathBoth` |
 | The lens | can't hide the machine's "both"; with one-to-one descriptions, can't invent one | `Lens.*` and `PathLens.*` faithfulness theorems |
-| Growth | new nodes formed from clashes | not built yet |
+| Growth | new nodes born next to nodes in a both state | `growth_justified` (allowed; not yet required) |
 
 Two layers carry no claims at all, so "both" does not apply to them: magnitudes
 (quantities, not statements) and external time (physics). Lean itself is the
@@ -141,6 +141,17 @@ tool used to describe the machine, not a layer of it.
   target's recent activity (busy nodes are harder to strengthen), which is
   metaplasticity; modulation can shift it either way. Learning never deletes. Each
   engine picks its own curve.
+- **Growth.** Only while there are free resources, and in two ways. *Recruitment*:
+  nodes active together can sprout a new connection, the way the brain mostly
+  allocates existing cells to new combinations. *Birth from conflict*: a brand-new node
+  can appear next to a node in a both state, the way adult-born neurons help keep
+  overlapping, interfering experiences apart.
+- **Establishment, not stages.** Newborns start at zero maturity: not yet part of the
+  mind, deletable if never used (like the many new neurons that die in their first
+  weeks). Use raises maturity above zero, and since fading never reaches zero, anything
+  ever used can only fade. Nothing in use is ever deleted. This is how deletion stays
+  compatible with "nothing is deleted except by damage": what never got established
+  was never really there.
 - **Conflict builds inhibition.** While both ends of an inhibitory connection are active,
   its inhibition does not shrink.
 - **The contract is goal-neutral.** Creativity is this project's aim, but it lives in
@@ -156,6 +167,12 @@ tool used to describe the machine, not a layer of it.
 - **Self-modification can emerge but isn't built in.** The substrate must allow
   activity to modulate plasticity elsewhere (like neuromodulation).
 - **Memory is a growing network** that reacts to capacity rather than hitting a wall.
+- **A program is a body plan for a mind.** Not inputs and outputs, but *couplings*:
+  places where the machine touches the world, both ways (enactivism: perception is
+  something you do). Plus initial states, a genome for how it grows, and a growth
+  schedule (critical periods, how long it learns what). Everything in a program can be
+  revised on its own timescale, the genome included, just as neurons pick up their own
+  mutations; only the contract, the physics it lives in, is fixed.
 - **Experiments are evolutionary:** genomes vary and are selected; the fitness
   function comes from outside the machine.
 - **Online.** Input arrives one piece at a time and keeps arriving. Any measure of
@@ -198,8 +215,11 @@ Two choices keep it that way:
    takes time, and stronger connections fizzle less. Learning has a required shape
    and every run must apply it; conflict builds inhibition; nodes keep a trace; modulation
    is real. Fairness rules out a machine where nothing gets through, and a minimal machine
-   is proved to meet the whole contract. Still needed: **timing** (needs a record of when
-   nodes fired); growth of new connections and nodes; and connecting executors to
+   is proved to meet the whole contract. Growth (recruitment, birth from
+   conflict, establishment, resource limits) is allowed. Still needed: **timing** (needs a
+   record of when nodes fired); **requiring** growth (conflict must eventually grow
+   something), which needs a growing example machine; a smoother capacity rule (growth
+   slowing as resources shrink, not just stopping at zero); and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real
@@ -208,8 +228,8 @@ Two choices keep it that way:
    stream of input may be enough to keep the machine running, but activity without
    new input would need controlled reuse, possibly limited by strength (as in
    bounded linear logic).
-5. Growth under capacity pressure, including new nodes formed from conflicting
-   structures (where novelty would come from).
+5. Programs: the syntax for writing one (couplings, initial states, genome, growth
+   schedule), and how an executor runs one.
 6. The (non-commutative) way inputs combine at a node.
 7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
    examples of `Network.Both`).

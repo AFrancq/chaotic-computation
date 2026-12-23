@@ -61,8 +61,20 @@ contract doesn't care which. It is what rules out a machine where nothing ever
 gets through. Excitation, like modulation, only arrives through real
 connections.
 
+**Growth.** The network can grow, in two ways, and only while there are free
+resources. *Recruitment*: two nodes active together can sprout a new connection
+between them. *Birth from conflict*: a brand-new node can appear, attached to a
+node in a both state (things that keep getting tangled, like overlapping
+experiences that new neurons help hold apart). Newborn connections start at zero
+maturity: they aren't part of the mind yet, and can be deleted if never used.
+Anything that has been used at all can only fade, never be deleted, and nothing in
+use right now is ever deleted.
+
 Still open: **timing** (a push just before the target fires counting more)
-needs a record of when nodes fired, which the state doesn't keep yet.
+needs a record of when nodes fired, which the state doesn't keep yet; growth is
+allowed but not yet *required* (that conflict must eventually grow something
+needs a growing example machine to prove consistent); and the program's growth
+schedule.
 
 The contract stays neutral about goals. Objectives (creativity, accuracy,
 efficiency) belong to an outside judge, never to the contract.
@@ -86,6 +98,8 @@ structure MachineState (R T M : Type) [Magnitude T] [Magnitude M] where
   inhibition : R → M
   trace : R → M
   modulation : R → M
+  /-- Free capacity for growth. With none left, nothing new can grow. -/
+  resources : M
 
 /-- `a` reaches `b`: a chain of real excitatory links (possibly empty). -/
 inductive Network.Reaches {R T M : Type} [Magnitude T] [Magnitude M]
@@ -111,7 +125,7 @@ inductive Pointwise {α β : Type} (P : α → β → Prop) : List α → List �
 def Connection.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
     (c c' : Connection R T M) : Prop :=
   c.source = c'.source ∧ c.target = c'.target ∧ c.inhibit = c'.inhibit ∧
-    c.modulate = c'.modulate ∧
+    c.modulate = c'.modulate ∧ c.maturity = c'.maturity ∧
     c.excitePlasticity = c'.excitePlasticity ∧ c.inhibitPlasticity = c'.inhibitPlasticity ∧
     c.modulatePlasticity = c'.modulatePlasticity ∧
     c.excite ≤ c'.excite
@@ -121,7 +135,7 @@ else changed. -/
 def MachineState.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
     (s s' : MachineState R T M) : Prop :=
   s'.active = s.active ∧ s'.excitation = s.excitation ∧ s'.inhibition = s.inhibition ∧
-    s'.trace = s.trace ∧ s'.modulation = s.modulation ∧
+    s'.trace = s.trace ∧ s'.modulation = s.modulation ∧ s'.resources = s.resources ∧
     Pointwise Connection.ExciteLE s.network.connections s'.network.connections
 
 /-- A list related to itself item by item, when the relation holds for every item. -/
@@ -134,6 +148,16 @@ theorem Pointwise.refl {α : Type} {P : α → α → Prop} (h : ∀ a, P a a) :
 def Connection.SameEnds {R T M : Type} [Magnitude T] [Magnitude M]
     (c c' : Connection R T M) : Prop :=
   c.source = c'.source ∧ c.target = c'.target
+
+/-- Connection `c` still exists in state `s'` (possibly with new strengths). -/
+def MachineState.Survives {R T M : Type} [Magnitude T] [Magnitude M]
+    (s' : MachineState R T M) (c : Connection R T M) : Prop :=
+  ∃ c' ∈ s'.network.connections, c.SameEnds c'
+
+/-- Node `r` is part of the network: some connection touches it. -/
+def Network.Has {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (r : R) : Prop :=
+  ∃ c ∈ n.connections, c.source = r ∨ c.target = r
 
 /-- An executor: which nodes are inputs, what happens when an input arrives,
 and how the machine runs over external time. -/
@@ -172,10 +196,26 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   stronger_fizzles_less : ∀ (s s' : MachineState R T M) (t : T) r, s.ExciteLE s' →
     (Magnitude.zero : M) < (E.run t s).excitation r →
     (Magnitude.zero : M) < (E.run t s').excitation r
-  /-- Running changes strengths but never which connections exist. (Growth of
-  new connections and nodes comes later.) -/
-  same_ends : ∀ s (t : T), Pointwise Connection.SameEnds
-    s.network.connections (E.run t s).network.connections
+  /-- Anything that has been used at all can only fade, never be deleted. -/
+  used_never_deleted : ∀ s (t : T), ∀ c ∈ s.network.connections,
+    (Magnitude.zero : M) < c.maturity → (E.run t s).Survives c
+  /-- A connection in use right now (both ends active) is never deleted. -/
+  in_use_kept : ∀ s (t : T), ∀ c ∈ s.network.connections,
+    s.active c.source → s.active c.target → (E.run t s).Survives c
+  /-- Growth is justified: every connection after a run either existed before, or
+  grew while there were resources, in one of two ways. **Recruitment**: it joins two
+  nodes that were active together. **Birth from conflict**: it attaches a brand-new
+  node to a node that was in a both state. -/
+  growth_justified : ∀ s (t : T), ∀ c' ∈ (E.run t s).network.connections,
+    (∃ c ∈ s.network.connections, c.SameEnds c') ∨
+    ((Magnitude.zero : M) < s.resources ∧
+      ((s.active c'.source ∧ s.active c'.target) ∨
+       (¬ s.network.Has c'.source ∧ s.network.Both s.active c'.target) ∨
+       (¬ s.network.Has c'.target ∧ s.network.Both s.active c'.source)))
+  /-- Newborns aren't established: a connection that didn't exist before starts at
+  zero maturity, so it survives only if it gets used. -/
+  newborn_unestablished : ∀ s (t : T), ∀ c' ∈ (E.run t s).network.connections,
+    ¬ (∃ c ∈ s.network.connections, c.SameEnds c') → c'.maturity = Magnitude.zero
   /-- A node that stays active never loses trace: activity builds memory. -/
   trace_builds : ∀ s (t : T) r, s.active r → (E.run t s).active r →
     s.trace r ≤ (E.run t s).trace r
@@ -190,18 +230,18 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   /-- Learning is applied: each connection moves in the direction its learning
   rule says, judged by how its target's trace compares with the crossover point
   (set by the target's earlier trace and the modulation reaching it). -/
-  learning_applied : ∀ s (t : T), Pointwise
-    (fun c c' =>
+  learning_applied : ∀ s (t : T), ∀ c ∈ s.network.connections, (E.run t s).Survives c →
+    ∃ c' ∈ (E.run t s).network.connections, c.SameEnds c' ∧
       let θ := E.learning.threshold (s.trace c.target) (s.modulation c.target)
       let y := (E.run t s).trace c.target
-      (θ < y → c.excite ≤ c'.excite) ∧ (y < θ → c'.excite ≤ c.excite))
-    s.network.connections (E.run t s).network.connections
+      (θ < y → c.excite ≤ c'.excite) ∧ (y < θ → c'.excite ≤ c.excite)
   /-- Conflict builds inhibition: while both ends of an inhibitory connection are
   active (a both state), its inhibitory strength does not shrink. -/
-  conflict_builds_inhibition : ∀ s (t : T), Pointwise
-    (fun c c' => s.active c.source → s.active c.target →
-      (Magnitude.zero : M) < c.inhibit → c.inhibit ≤ c'.inhibit)
-    s.network.connections (E.run t s).network.connections
+  conflict_builds_inhibition : ∀ s (t : T), ∀ c ∈ s.network.connections,
+    (E.run t s).Survives c →
+    ∃ c' ∈ (E.run t s).network.connections, c.SameEnds c' ∧
+      (s.active c.source → s.active c.target →
+        (Magnitude.zero : M) < c.inhibit → c.inhibit ≤ c'.inhibit)
   /-- Excitation only arrives through real excitatory connections. -/
   excitation_real : ∀ s (t : T) r,
     (Magnitude.zero : M) < (E.run t s).excitation r →
@@ -284,8 +324,9 @@ theorem MachineState.ext' {R T M : Type} [Magnitude T] [Magnitude M]
     {s₁ s₂ : MachineState R T M} (hn : s₁.network = s₂.network)
     (ha : s₁.active = s₂.active) (he : s₁.excitation = s₂.excitation)
     (hi : s₁.inhibition = s₂.inhibition) (ht : s₁.trace = s₂.trace)
-    (hm : s₁.modulation = s₂.modulation) : s₁ = s₂ := by
-  cases s₁; cases s₂; simp only at hn ha he hi ht hm; subst hn ha he hi ht hm; rfl
+    (hm : s₁.modulation = s₂.modulation) (hr : s₁.resources = s₂.resources) :
+    s₁ = s₂ := by
+  cases s₁; cases s₂; simp only at hn ha he hi ht hm hr; subst hn ha he hi ht hm hr; rfl
 
 theorem MachineState.push_push {R T M : Type} [Magnitude T] [Magnitude M]
     [hF : ∀ s : MachineState R T M, DecidablePred s.Fed]
@@ -298,7 +339,7 @@ theorem MachineState.push_push {R T M : Type} [Magnitude T] [Magnitude M]
       · exact e2.symm
       · exact absurd hf hnf
     · exact e
-  exact MachineState.ext' (s₁ := (s.push a).push a) (s₂ := s.push a) rfl rfl hexc rfl rfl rfl
+  exact MachineState.ext' (s₁ := (s.push a).push a) (s₂ := s.push a) rfl rfl hexc rfl rfl rfl rfl
 
 /-- The minimal machine, given a value `a` to deliver. -/
 def Executor.minimal (R T M : Type) [Magnitude T] [Magnitude M] [DecidableEq T]
@@ -376,7 +417,7 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
           Executor.minimal_run_pos hu, MachineState.push_push]
   stronger_fizzles_less := by
     intro s s' t r h hpos
-    obtain ⟨_, hexc, _, _, _, hpw⟩ := h
+    obtain ⟨_, hexc, _, _, _, _, hpw⟩ := h
     by_cases ht : t = Magnitude.zero
     · subst ht
       rw [Executor.minimal_run_zero] at hpos ⊢
@@ -388,7 +429,7 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
         rcases MachineState.push_excitation s a r with ⟨hf, _⟩ | ⟨_, e2⟩
         · exfalso; apply hnf
           obtain ⟨c, hc, hct, hce⟩ := hf
-          obtain ⟨c', hc', _, hT, _, _, _, _, _, hle⟩ := hpw.exists_of_mem hc
+          obtain ⟨c', hc', _, hT, _, _, _, _, _, _, hle⟩ := hpw.exists_of_mem hc
           exact ⟨c', hc', hT ▸ hct, Magnitude.lt_of_lt_of_le hce hle⟩
         · rw [e2] at hpos; exact hpos
   conflict_takes_time := by
@@ -396,10 +437,22 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
     obtain ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
     refine ⟨δ, hδ, fun t _ => ?_⟩
     rw [Executor.minimal_network, Executor.minimal_active]; exact h
-  same_ends := by
-    intro s t
-    rw [Executor.minimal_network]
-    exact Pointwise.refl (fun _ => ⟨rfl, rfl⟩) s.network.connections
+  used_never_deleted := by
+    intro s t c hc _
+    refine ⟨c, ?_, rfl, rfl⟩
+    rw [Executor.minimal_network]; exact hc
+  in_use_kept := by
+    intro s t c hc _ _
+    refine ⟨c, ?_, rfl, rfl⟩
+    rw [Executor.minimal_network]; exact hc
+  growth_justified := by
+    intro s t c' hc'
+    rw [Executor.minimal_network] at hc'
+    exact Or.inl ⟨c', hc', rfl, rfl⟩
+  newborn_unestablished := by
+    intro s t c' hc' hnew
+    rw [Executor.minimal_network] at hc'
+    exact absurd ⟨c', hc', rfl, rfl⟩ hnew
   trace_builds := by
     intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
   trace_fades := by
@@ -407,14 +460,13 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
   modulation_real := by
     intro s t r h; rw [Executor.minimal_modulation] at h; exact Or.inl h
   learning_applied := by
-    intro s t
-    rw [Executor.minimal_network]
-    exact Pointwise.refl (fun _ => ⟨fun _ => Magnitude.le_refl _,
-      fun _ => Magnitude.le_refl _⟩) s.network.connections
+    intro s t c hc _
+    refine ⟨c, ?_, ⟨rfl, rfl⟩, fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩
+    rw [Executor.minimal_network]; exact hc
   conflict_builds_inhibition := by
-    intro s t
-    rw [Executor.minimal_network]
-    exact Pointwise.refl (fun _ _ _ _ => Magnitude.le_refl _) s.network.connections
+    intro s t c hc _
+    refine ⟨c, ?_, ⟨rfl, rfl⟩, fun _ _ _ => Magnitude.le_refl _⟩
+    rw [Executor.minimal_network]; exact hc
   excitation_real := by
     intro s t r h
     by_cases ht : t = Magnitude.zero

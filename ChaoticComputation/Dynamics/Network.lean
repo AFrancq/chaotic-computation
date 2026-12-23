@@ -35,6 +35,10 @@ structure Connection (R T M : Type) [Magnitude T] [Magnitude M] where
   excite : M
   inhibit : M
   modulate : M
+  /-- How established the connection is. A newborn connection starts at zero,
+  meaning it isn't part of the mind yet; use raises it, and since fading never
+  reaches zero, anything that has been used can only fade, never be deleted. -/
+  maturity : M
   excitePlasticity : Plasticity T M
   inhibitPlasticity : Plasticity T M
   modulatePlasticity : Plasticity T M
