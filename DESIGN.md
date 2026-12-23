@@ -117,6 +117,13 @@ tool used to describe the machine, not a layer of it.
   So no executor can settle excitation against inhibition with a quick comparison
   (excitation as "true", larger wins). Like a losing image in binocular rivalry, a
   conflict fades rather than vanishing.
+- **Signals can fizzle; stronger connections fizzle less.** Sending activation costs
+  something, so delivery is never promised. If a push got through, it would still get
+  through with stronger excitatory connections. (Deterministic for now; a probabilistic
+  "fizzles less often" version comes later.)
+- **The contract is goal-neutral.** Creativity is this project's aim, but it lives in
+  the judge and in engine choices, never in the contract, so others can run the same
+  machine toward other objectives.
 - **Describing and judging are separate.** The lens describes what the machine does;
   a separate judge (fitness, loss) evaluates it.
 - **Decay never reaches zero.** Forgetting is fading and overwriting; deletion only
@@ -157,9 +164,9 @@ which does not by itself give excluded middle.
 1. How path descriptions are re-inferred over time (paths, anchoring and causal
    respect are defined; re-inference is not).
 2. Finish the executor contract. So far: inputs are instant events at input nodes,
-   external time composes, and activation only travels real paths. Still needed:
-   that activation actually spreads (an inert machine currently passes), that
-   strengths change with use, and connecting executors to
+   external time composes, and activation only travels real paths. Also required now: conflict
+   takes time, and stronger connections fizzle less. Still needed: that strengths
+   change with use, possibly a probabilistic fizzling rule, and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real

@@ -32,6 +32,18 @@ How "both" is protected, in two ways:
 
 Anyone building an executor has to work within this.
 
+Signals are allowed to **fizzle**. Sending activation costs something (in a brain,
+biochemistry; in silicon, energy budgets, noise, thresholds), so the contract never
+promises that a push arrives. What it does require is that **stronger connections
+fizzle less**: if a push got through, it would still have got through had the
+excitatory connections been stronger. Because excitation and inhibition are never
+netted, extra excitation can't be cancelled by the extra inhibition it might trigger
+elsewhere. (This is the deterministic version; a probabilistic one, where stronger
+connections fizzle *less often*, needs probability theory and comes later.)
+
+The contract stays neutral about goals. Objectives (creativity, accuracy,
+efficiency) belong to an outside judge, never to the contract.
+
 The contract is deliberately weak so far: `inert_lawful` shows a machine where
 nothing ever spreads satisfies it. Requirements that activation actually spreads,
 and that strengths change with use, come next.
@@ -58,6 +70,26 @@ theorem Network.Reaches.trans {R T M : Type} [Magnitude T] [Magnitude M]
   induction h₁ with
   | refl _ => exact h₂
   | step hl _ ih => exact .step hl (ih h₂)
+
+/-- Two lists related item by item. -/
+inductive Pointwise {α β : Type} (P : α → β → Prop) : List α → List β → Prop where
+  | nil : Pointwise P [] []
+  | cons {a : α} {b : β} {as : List α} {bs : List β} :
+      P a b → Pointwise P as bs → Pointwise P (a :: as) (b :: bs)
+
+/-- `c'` is `c` with excitatory strength at least as high, and nothing else changed. -/
+def Connection.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
+    (c c' : Connection R T M) : Prop :=
+  c.source = c'.source ∧ c.target = c'.target ∧ c.inhibit = c'.inhibit ∧
+    c.excitePlasticity = c'.excitePlasticity ∧ c.inhibitPlasticity = c'.inhibitPlasticity ∧
+    c.excite ≤ c'.excite
+
+/-- `s'` is `s` with every excitatory connection at least as strong, and nothing
+else changed. -/
+def MachineState.ExciteLE {R T M : Type} [Magnitude T] [Magnitude M]
+    (s s' : MachineState R T M) : Prop :=
+  s'.active = s.active ∧ s'.excitation = s.excitation ∧ s'.inhibition = s.inhibition ∧
+    Pointwise Connection.ExciteLE s.network.connections s'.network.connections
 
 /-- An executor: which nodes are inputs, what happens when an input arrives,
 and how the machine runs over external time. -/
@@ -87,6 +119,12 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   conflict_takes_time : ∀ s r, s.network.Both s.active r →
     ∃ δ : T, (Magnitude.zero : T) < δ ∧
       ∀ t : T, t < δ → (E.run t s).network.Both (E.run t s).active r
+  /-- Stronger connections fizzle less: if a push reached `r`, it would still have
+  reached `r` with stronger excitatory connections. Delivery itself is never
+  promised. -/
+  stronger_fizzles_less : ∀ (s s' : MachineState R T M) (t : T) r, s.ExciteLE s' →
+    (Magnitude.zero : M) < (E.run t s).excitation r →
+    (Magnitude.zero : M) < (E.run t s').excitation r
   /-- Activation only travels real paths. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
     ∃ a, s.active a ∧ s.network.Reaches a r
@@ -107,6 +145,9 @@ theorem Executor.inert_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
   receive_noninput := fun _ _ h => absurd trivial h
   run_zero := fun _ => rfl
   run_add := fun _ _ _ => rfl
+  stronger_fizzles_less := fun s s' _ r h hpos => by
+    show (Magnitude.zero : M) < s'.excitation r
+    rw [h.2.1]; exact hpos
   conflict_takes_time := fun _ _ h =>
     let ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
     ⟨δ, hδ, fun _ _ => h⟩
