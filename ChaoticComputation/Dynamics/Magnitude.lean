@@ -6,8 +6,9 @@ design needs, and commits to no number system. Concrete models (fractions,
 reals, ...) can be plugged in later by proving they satisfy these axioms.
 
 A `Magnitude` is non-negative, totally ordered, addable, with zero at the
-bottom, and dense (there is always another value between any two). Density is
-what lets decay approach zero without ever reaching it.
+bottom, dense (there is always another value between any two), and not
+everything is zero. Density is what lets decay approach zero without ever
+reaching it.
 
 Durations of **external** (physical) time use the same class: decay happens in
 real time whether or not the machine notices. **Experienced** time is not a
@@ -33,6 +34,8 @@ class Magnitude (M : Type) extends Add M, LE M, LT M where
   zero_le : ∀ a : M, zero ≤ a
   add_le_add_left : ∀ a b c : M, a ≤ b → c + a ≤ c + b
   dense : ∀ a b : M, a < b → ∃ c, a < c ∧ c < b
+  /-- There is something above zero (time can pass; strengths can be real). -/
+  exists_pos : ∃ a : M, zero < a
 
 /-- How a connection changes: `grow` at each use (an instant event), `decay`
 continuously over time. Decay never reaches zero: forgetting is fading, not

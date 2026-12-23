@@ -112,10 +112,11 @@ tool used to describe the machine, not a layer of it.
 - **No netting.** A node's excitatory and inhibitory drives are kept as two separate
   quantities, and `Magnitude` has no subtraction, so an executor written for every kind
   of magnitude cannot cancel them out by subtracting.
-- **Inhibition never wins outright.** An active node that still has excitatory drive
-  stays active, however strong its inhibition; letting the larger drive simply win is
-  forbidden. Inhibition marks conflict; a node goes quiet only when its excitation
-  fades. Stricter than brains, on purpose: executors must work within it.
+- **Conflict always takes time.** Inhibition can silence a node, as in a brain, but
+  never instantly: a node in a both state stays in it for some real stretch of time.
+  So no executor can settle excitation against inhibition with a quick comparison
+  (excitation as "true", larger wins). Like a losing image in binocular rivalry, a
+  conflict fades rather than vanishing.
 - **Describing and judging are separate.** The lens describes what the machine does;
   a separate judge (fitness, loss) evaluates it.
 - **Decay never reaches zero.** Forgetting is fading and overwriting; deletion only

@@ -23,15 +23,14 @@ How "both" is protected, in two ways:
 * each node's state keeps its excitatory drive and its inhibitory drive as **two
   separate quantities**, and `Magnitude` has no subtraction, so an executor written
   for every kind of magnitude cannot compute "excitation minus inhibition";
-* **inhibition never wins outright**: a node that is active and still has
-  excitatory drive stays active, however strong the inhibition. Letting the larger
-  of the two simply win would erase "both" by comparison instead of subtraction, so
-  it is forbidden. Inhibition marks a conflict (a `Both` state, and later, learning
-  from conflict); it never silences on its own. A node goes quiet only when its
-  excitation fades.
+* **conflict always takes time**: inhibition may silence a node, as in a brain,
+  but never instantly. Once a node is in a `Both` state, it stays in that state for
+  some real stretch of time before anything can resolve it. So no executor can
+  settle excitation against inhibition with a quick comparison (treating excitation
+  as "true" and letting the larger win): the conflict is always there for a while,
+  the way a losing image in binocular rivalry fades rather than vanishing at once.
 
-This is stricter than brains, where inhibition can silence a cell. It is a
-deliberate choice: anyone building an executor has to work within it.
+Anyone building an executor has to work within this.
 
 The contract is deliberately weak so far: `inert_lawful` shows a machine where
 nothing ever spreads satisfies it. Requirements that activation actually spreads,
@@ -83,10 +82,11 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   run_zero : ∀ s, E.run (Magnitude.zero : T) s = s
   /-- Running for `t` then `u` is running for `t + u`. -/
   run_add : ∀ s (t u : T), E.run (t + u) s = E.run u (E.run t s)
-  /-- Inhibition never wins outright: an active node that still has excitatory
-  drive stays active, however strong its inhibition. -/
-  inhibition_never_silences : ∀ s (t : T) r, s.active r →
-    (Magnitude.zero : M) < (E.run t s).excitation r → (E.run t s).active r
+  /-- Conflict always takes time: a node in a both state stays in it for some
+  positive stretch of time. Inhibition can win eventually, never instantly. -/
+  conflict_takes_time : ∀ s r, s.network.Both s.active r →
+    ∃ δ : T, (Magnitude.zero : T) < δ ∧
+      ∀ t : T, t < δ → (E.run t s).network.Both (E.run t s).active r
   /-- Activation only travels real paths. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
     ∃ a, s.active a ∧ s.network.Reaches a r
@@ -107,7 +107,9 @@ theorem Executor.inert_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
   receive_noninput := fun _ _ h => absurd trivial h
   run_zero := fun _ => rfl
   run_add := fun _ _ _ => rfl
-  inhibition_never_silences := fun _ _ _ h _ => h
+  conflict_takes_time := fun _ _ h =>
+    let ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
+    ⟨δ, hδ, fun _ _ => h⟩
   real_paths := fun _ _ r h => ⟨r, h, .refl r⟩
 
 /-- Running twice in a row still only activates things reachable from what was
