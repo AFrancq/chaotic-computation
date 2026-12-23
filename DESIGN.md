@@ -42,8 +42,8 @@ that carries content can hold "both" by itself:
 | Proof rules | A and "not A" together never explode | `Derives` (no-explosion proof pending) |
 | Readings | a self-excluding statement reads as both, contained | `liar_contained` |
 | Connections | one connection can be strongly excitatory and inhibitory at once | `Connection` |
-| The machine | a node active while something active inhibits it | `Network.Both` |
-| The lens | can't hide the machine's "both"; with one-to-one descriptions, can't invent one | `Lens.shows_machine_both`, `Lens.machine_both_of_shows` |
+| The machine | a node, or a whole path, active while something active inhibits it | `Network.Both`, `Network.PathBoth` |
+| The lens | can't hide the machine's "both"; with one-to-one descriptions, can't invent one | `Lens.*` and `PathLens.*` faithfulness theorems |
 | Growth | new nodes formed from clashes | not built yet |
 
 Two layers carry no claims at all, so "both" does not apply to them: magnitudes
@@ -91,6 +91,10 @@ tool used to describe the machine, not a layer of it.
 - **Nodes are opaque; meaning belongs to paths.** The network knows nothing about the
   language. Describing single nodes is a debugging lens; proper descriptions belong to
   paths of activation, read in order.
+- **Paths follow real excitatory connections**, may revisit nodes (loops, where the
+  liar lives), and their order is experienced time. A path inhibits another from its
+  end, so inhibition costs the whole path. Node-level "both" is the one-node case of
+  path-level "both".
 - **The lens is passive and tied down.** It never changes the machine, never treats a
   negation as an activity, and reads exclusion only where real inhibition exists.
 - **Describing and judging are separate.** The lens describes what the machine does;
@@ -126,8 +130,8 @@ which does not by itself give excluded middle.
 
 ## Open
 
-1. Paths and their descriptions: anchoring to input nodes, causal respect, and how
-   descriptions are re-inferred over time.
+1. How path descriptions are re-inferred over time (paths, anchoring and causal
+   respect are defined; re-inference is not).
 2. One online step: an input arrives, activity flows (a rule is active when
    something relies on it, directly or through chains?), strengths update, and a new
    snapshot results. This is what gives reachability its real meaning.

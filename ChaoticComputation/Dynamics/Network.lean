@@ -53,3 +53,57 @@ something active, at the same moment. -/
 def Network.Both {R T M : Type} [Magnitude T] [Magnitude M]
     (n : Network R T M) (active : Activity R) (r : R) : Prop :=
   active r ∧ n.Inhibited active r
+
+/-! ## Paths
+
+Meaning belongs to paths: activation travelling through nodes, in order. A path
+can only follow real connections with excitatory strength, so it is always
+something the machine actually built. Paths may revisit nodes, which is how
+loops (and the liar) appear. The order of a path is the machine's experienced
+time. -/
+
+/-- Activation can pass from `a` to `b`: a connection with real excitatory
+strength. -/
+def Network.Linked {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (a b : R) : Prop :=
+  ∃ c ∈ n.connections, c.source = a ∧ c.target = b ∧ (Magnitude.zero : M) < c.excite
+
+/-- A path: nodes in order, each linked to the next. -/
+inductive Network.IsPath {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) : List R → Prop where
+  | single (r : R) : n.IsPath [r]
+  | step {a b : R} {rest : List R} :
+      n.Linked a b → n.IsPath (b :: rest) → n.IsPath (a :: b :: rest)
+
+/-- A path whose nodes are all active. -/
+def Network.ActivePath {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (active : Activity R) (p : List R) : Prop :=
+  n.IsPath p ∧ ∀ r ∈ p, active r
+
+/-- Path `q` inhibits path `p`: where `q` ends, it inhibits some node of `p`.
+Inhibition is carried forward to the end of `q`, so it costs the whole path. -/
+def Network.PathInhibits {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (q p : List R) : Prop :=
+  ∃ s r, q.getLast? = some s ∧ r ∈ p ∧
+    ∃ c ∈ n.connections, c.source = s ∧ c.target = r ∧ (Magnitude.zero : M) < c.inhibit
+
+/-- The machine's "both" for a path: the path is active while an active path
+inhibits it, at the same moment. -/
+def Network.PathBoth {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (active : Activity R) (p : List R) : Prop :=
+  n.ActivePath active p ∧ ∃ q, n.ActivePath active q ∧ n.PathInhibits q p
+
+/-- A node in a both state is a one-node path in a both state: node-level
+"both" is the simplest case of path-level "both". -/
+theorem Network.pathBoth_of_both {R T M : Type} [Magnitude T] [Magnitude M]
+    (n : Network R T M) (active : Activity R) {r : R} (h : n.Both active r) :
+    n.PathBoth active [r] := by
+  obtain ⟨hr, c, hc, ht, hs, hi⟩ := h
+  refine ⟨⟨.single r, ?_⟩, [c.source], ⟨.single _, ?_⟩, ?_⟩
+  · intro x hx
+    simp at hx
+    rw [hx]; exact hr
+  · intro x hx
+    simp at hx
+    rw [hx]; exact hs
+  · exact ⟨c.source, r, rfl, by simp, c, hc, rfl, ht, hi⟩

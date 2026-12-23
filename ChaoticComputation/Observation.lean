@@ -120,3 +120,118 @@ theorem Lens.machine_both_of_shows {R T M α : Type} [Magnitude T] [Magnitude M]
     have e1 : c.target = r := hu _ _ _ htA hrA
     have e2 : c.source = s := hu _ _ _ hsB hsB'
     exact ⟨r, hrA, hr, c, hc, e1, e2 ▸ hs, hi⟩
+
+/-! ## The path lens
+
+The proper lens: it describes whole paths rather than single nodes. It is tied
+down in the same ways as the node lens, plus two properties a well-behaved path
+lens should have (stated separately, so theorems can say when they rely on them):
+
+* **causal**: it only describes paths the machine actually built;
+* **anchored**: every described path starts at an input node, whose meaning comes
+  from what it is wired to (set by the genome). -/
+
+/-- A lens that describes paths. -/
+structure PathLens (R α : Type) where
+  Describes : List R → Formula α → Prop
+  no_negation_paths : ∀ (p : List R) (C : Formula α), ¬ Describes p (.not C)
+
+/-- Only real paths are described. -/
+def PathLens.Causal {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) : Prop :=
+  ∀ p A, L.Describes p A → n.IsPath p
+
+/-- Every described path starts at an input node. -/
+def PathLens.Anchored {R α : Type} (L : PathLens R α) (inputs : R → Prop) : Prop :=
+  ∀ p A, L.Describes p A → ∃ r, p.head? = some r ∧ inputs r
+
+/-- Each description picks out at most one path. -/
+def PathLens.Unique {R α : Type} (L : PathLens R α) : Prop :=
+  ∀ (p q : List R) (A : Formula α), L.Describes p A → L.Describes q A → p = q
+
+/-- Exclusion as read from the machine: a path described as `B` inhibits a path
+described as `A`. -/
+def PathLens.excludesIn {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (B A : Formula α) : Prop :=
+  ∃ q p, L.Describes q B ∧ L.Describes p A ∧ n.PathInhibits q p
+
+/-- `A` is present directly: an active path is described as `A`. -/
+def PathLens.direct {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (active : Activity R) (A : Formula α) : Prop :=
+  ∃ p, n.ActivePath active p ∧ L.Describes p A
+
+/-- What the path lens shows as present. -/
+def PathLens.present {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (active : Activity R) : Formula α → Prop
+  | .not A => ∃ B, L.direct n active B ∧ L.excludesIn n B A
+  | A => L.direct n active A
+
+/-- The snapshot the path lens shows. -/
+def PathLens.snapshot {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (active : Activity R) : Situation α where
+  present := L.present n active
+  excludes := L.excludesIn n
+  present_not := by
+    intro A
+    constructor
+    · rintro ⟨B, hB, hE⟩
+      refine ⟨B, ?_, hE⟩
+      cases B with
+      | not C =>
+        obtain ⟨q, _, hq, _, _⟩ := hE
+        exact absurd hq (L.no_negation_paths _ C)
+      | _ => exact hB
+    · rintro ⟨B, hB, hE⟩
+      refine ⟨B, ?_, hE⟩
+      cases B with
+      | not C =>
+        obtain ⟨q, _, hq, _, _⟩ := hE
+        exact absurd hq (L.no_negation_paths _ C)
+      | _ => exact hB
+
+/-- The path lens never hides a contradiction: if a path described as `A` is in
+a both state, and every active path inhibiting it has some description, the lens
+shows `A` as both. -/
+theorem PathLens.shows_machine_both {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (active : Activity R)
+    {p : List R} {A : Formula α}
+    (hb : n.PathBoth active p) (hA : L.Describes p A)
+    (hdesc : ∀ q, n.ActivePath active q → n.PathInhibits q p → ∃ B, L.Describes q B) :
+    Reads (L.snapshot n active) A .both := by
+  obtain ⟨hp, q, hq, hinh⟩ := hb
+  obtain ⟨B, hB⟩ := hdesc q hq hinh
+  have hpB : L.present n active B := by
+    cases B with
+    | not C => exact absurd hB (L.no_negation_paths _ C)
+    | _ => exact ⟨q, hq, hB⟩
+  apply Reads.asBoth
+  · show L.present n active A
+    cases A with
+    | not C => exact absurd hA (L.no_negation_paths _ C)
+    | _ => exact ⟨p, hp, hA⟩
+  · exact ⟨B, hpB, q, p, hB, hA, hinh⟩
+
+/-- With one-to-one descriptions, the path lens never invents a contradiction:
+whenever it shows `A` as both, the path described as `A` really is in a both
+state. -/
+theorem PathLens.machine_both_of_shows {R T M α : Type} [Magnitude T] [Magnitude M]
+    (L : PathLens R α) (n : Network R T M) (active : Activity R) (hu : L.Unique)
+    {A : Formula α} (h : Reads (L.snapshot n active) A .both) :
+    ∃ p, L.Describes p A ∧ n.PathBoth active p := by
+  cases h with
+  | asBoth hp he =>
+    obtain ⟨B, hpB, q, p, hqB, hpA, hinh⟩ := he
+    have hdA : L.direct n active A := by
+      cases A with
+      | not C => exact absurd hpA (L.no_negation_paths _ C)
+      | _ => exact hp
+    have hdB : L.direct n active B := by
+      cases B with
+      | not C => exact absurd hqB (L.no_negation_paths _ C)
+      | _ => exact hpB
+    obtain ⟨p', hp', hp'A⟩ := hdA
+    obtain ⟨q', hq', hq'B⟩ := hdB
+    have e1 : p = p' := hu _ _ _ hpA hp'A
+    have e2 : q = q' := hu _ _ _ hqB hq'B
+    subst e1; subst e2
+    exact ⟨p, hpA, hp', q, hq', hinh⟩
