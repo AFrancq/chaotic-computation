@@ -119,9 +119,13 @@ tool used to describe the machine, not a layer of it.
   (excitation as "true", larger wins). Like a losing image in binocular rivalry, a
   conflict fades rather than vanishing.
 - **Signals can fizzle; stronger connections fizzle less.** Sending activation costs
-  something, so delivery is never promised. If a push got through, it would still get
-  through with stronger excitatory connections. (Deterministic for now; a probabilistic
-  "fizzles less often" version comes later.)
+  something, so a single push is never guaranteed. If a push got through, it would still
+  get through with stronger excitatory connections.
+- **Fairness instead of probability.** A connection that keeps being driven can't fizzle
+  forever: if its source stays active, its push arrives at some point. No numbers, and no
+  view on whether fizzling is random, chaotic or messy. An engine could use real
+  randomness, including quantum randomness from a quantum random number generator, and
+  still meet the contract.
 - **A node's response over time** has three parts, like a neuron's voltage, spikes and
   lingering calcium: its drives (excitation and inhibition, separate), whether it is
   active, and a slow trace of recent activity. Activity builds trace; quiet lets it fade.
@@ -172,8 +176,10 @@ tool used to describe the machine, not a layer of it.
 ## Classical vs constructive
 
 Lean's core logic is constructive; classical reasoning only enters through extra
-axioms. `#print axioms <name>` shows which a theorem uses. As of now, only
-`Reads.exists_of_inScope` uses `Classical.choice` (because of `by_cases`).
+axioms. `#print axioms <name>` shows which a theorem uses. As of now, the only theorems using `Classical.choice` are
+`Reads.exists_of_inScope` (because of `by_cases`) and the facts about the minimal
+example machine (which picks a positive value and decides which nodes are fed). The
+contract itself uses none.
 Everything else uses no axioms, or only `propext` (propositional extensionality),
 which does not by itself give excluded middle.
 
@@ -185,10 +191,9 @@ which does not by itself give excluded middle.
    external time composes, and activation only travels real paths. Also required now: conflict
    takes time, and stronger connections fizzle less. Learning has a required shape
    and every run must apply it; conflict builds inhibition; nodes keep a trace; modulation
-   is real. Still needed: **timing** (needs a record of when nodes fired); **ruling out
-   the do-nothing machine**, which clashes with fizzling (delivery is never promised, so
-   "everything fizzles" is allowed) and needs either "strong enough connections always
-   deliver" or probabilistic fizzling; growth of new connections and nodes; and connecting executors to
+   is real. Fairness rules out a machine where nothing gets through, and a minimal machine
+   is proved to meet the whole contract. Still needed: **timing** (needs a record of when
+   nodes fired); growth of new connections and nodes; and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real

@@ -38,8 +38,7 @@ promises that a push arrives. What it does require is that **stronger connection
 fizzle less**: if a push got through, it would still have got through had the
 excitatory connections been stronger. Because excitation and inhibition are never
 netted, extra excitation can't be cancelled by the extra inhibition it might trigger
-elsewhere. (This is the deterministic version; a probabilistic one, where stronger
-connections fizzle *less often*, needs probability theory and comes later.)
+elsewhere. (Together with fairness below, this replaces any need for probabilities.)
 
 **A node's response over time** has three parts, like a neuron's voltage, spikes
 and lingering calcium: its drives (excitation and inhibition, separate), whether it
@@ -54,18 +53,22 @@ point comes from the target's earlier trace and the modulation reaching it.
 **Conflict builds inhibition**: while both ends of an inhibitory connection are
 active, its inhibition does not shrink.
 
-Two things are still open. **Timing** (a push just before the target fires
-counting more) needs a record of when nodes fired, which the state doesn't keep
-yet. And **ruling out the do-nothing machine** runs into fizzling: because
-delivery is never promised, "everything always fizzles" is technically allowed.
-Closing that needs either a rule that strong enough connections always deliver,
-or the probabilistic version of fizzling.
+**Fairness.** A single push may fizzle, but a connection that keeps being
+driven can't fizzle forever: if its source stays active, its push reaches the
+target at some point. This needs no probabilities. Fizzling can come from real
+randomness (even quantum randomness), from chaos, or from plain messiness; the
+contract doesn't care which. It is what rules out a machine where nothing ever
+gets through. Excitation, like modulation, only arrives through real
+connections.
+
+Still open: **timing** (a push just before the target fires counting more)
+needs a record of when nodes fired, which the state doesn't keep yet.
 
 The contract stays neutral about goals. Objectives (creativity, accuracy,
 efficiency) belong to an outside judge, never to the contract.
 
-`inert_lawful` shows a machine where nothing ever happens still satisfies the
-contract. That proves the contract is consistent, and shows the gap above.
+`minimal_lawful` shows a simple machine that meets the whole contract, so the
+requirements don't contradict each other.
 -/
 
 /-- The state of a machine: its network, and each node's response, which has
@@ -199,43 +202,237 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
     (fun c c' => s.active c.source → s.active c.target →
       (Magnitude.zero : M) < c.inhibit → c.inhibit ≤ c'.inhibit)
     s.network.connections (E.run t s).network.connections
+  /-- Excitation only arrives through real excitatory connections. -/
+  excitation_real : ∀ s (t : T) r,
+    (Magnitude.zero : M) < (E.run t s).excitation r →
+    (Magnitude.zero : M) < s.excitation r ∨
+      ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.excite
+  /-- Fairness: a connection that keeps being driven can't fizzle forever. If its
+  source stays active, its push reaches the target at some point. Nothing says
+  when, and nothing says whether the delays are random, chaotic or just messy. -/
+  eventually_delivers : ∀ s, ∀ c ∈ s.network.connections,
+    (Magnitude.zero : M) < c.excite → (∀ t : T, (E.run t s).active c.source) →
+    ∃ t : T, (Magnitude.zero : M) < (E.run t s).excitation c.target
   /-- Activation only travels real paths. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
     ∃ a, s.active a ∧ s.network.Reaches a r
 
-/-- A machine where nothing ever happens except inputs switching on. -/
-def Executor.inert (R T M : Type) [Magnitude T] [Magnitude M] : Executor R T M where
+/-! ## A machine that meets the contract
+
+To show the contract can be met at all, here is about the simplest machine that
+does: whenever any time passes, every node fed by an excitatory connection
+receives some excitation, and nothing else changes. It is not a brain-like
+engine, just proof that the requirements don't contradict each other. It uses
+classical choice, only to pick some positive value and to decide which nodes are
+fed. -/
+
+theorem Magnitude.lt_of_lt_of_le {M : Type} [Magnitude M] {a b c : M}
+    (h1 : a < b) (h2 : b ≤ c) : a < c := by
+  rw [Magnitude.lt_iff] at h1 ⊢
+  refine ⟨Magnitude.le_trans _ _ _ h1.1 h2, fun hac => h1.2 ?_⟩
+  subst hac
+  exact Magnitude.le_antisymm _ _ h1.1 h2
+
+theorem Magnitude.add_zero {M : Type} [Magnitude M] (a : M) :
+    a + (Magnitude.zero : M) = a := by
+  rw [Magnitude.add_comm]; exact Magnitude.zero_add a
+
+theorem Magnitude.eq_zero_of_add_eq_zero {M : Type} [Magnitude M] {t u : M}
+    (h : t + u = Magnitude.zero) : t = Magnitude.zero := by
+  have h1 : t + (Magnitude.zero : M) ≤ t + u :=
+    Magnitude.add_le_add_left _ _ t (Magnitude.zero_le u)
+  rw [Magnitude.add_zero, h] at h1
+  exact Magnitude.le_antisymm _ _ h1 (Magnitude.zero_le t)
+
+theorem Magnitude.ne_zero_of_pos {M : Type} [Magnitude M] {t : M}
+    (h : (Magnitude.zero : M) < t) : t ≠ Magnitude.zero :=
+  fun e => ((Magnitude.lt_iff _ _).mp h).2 e.symm
+
+theorem Pointwise.exists_of_mem {α β : Type} {P : α → β → Prop}
+    {l : List α} {l' : List β} (h : Pointwise P l l') {a : α} (ha : a ∈ l) :
+    ∃ b ∈ l', P a b := by
+  revert ha
+  induction h with
+  | nil => intro ha; cases ha
+  | cons hab _ ih =>
+    intro ha
+    rcases List.mem_cons.mp ha with rfl | hmem
+    · exact ⟨_, by simp, hab⟩
+    · obtain ⟨b, hb, hP⟩ := ih hmem
+      exact ⟨b, by simp [hb], hP⟩
+
+/-- Some positive value. -/
+noncomputable def Magnitude.somePos (M : Type) [Magnitude M] : M :=
+  Classical.choose (Magnitude.exists_pos (M := M))
+
+theorem Magnitude.somePos_pos (M : Type) [Magnitude M] :
+    (Magnitude.zero : M) < Magnitude.somePos M :=
+  Classical.choose_spec (Magnitude.exists_pos (M := M))
+
+/-- Node `r` is fed by some excitatory connection. -/
+def MachineState.Fed {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) (r : R) : Prop :=
+  ∃ c ∈ s.network.connections, c.target = r ∧ (Magnitude.zero : M) < c.excite
+
+open Classical in
+/-- Every fed node receives some excitation; nothing else changes. -/
+noncomputable def MachineState.push {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) : MachineState R T M :=
+  { s with excitation := fun r => if s.Fed r then Magnitude.somePos M else s.excitation r }
+
+theorem MachineState.push_excitation {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) (r : R) :
+    (s.Fed r ∧ s.push.excitation r = Magnitude.somePos M) ∨
+      (¬ s.Fed r ∧ s.push.excitation r = s.excitation r) := by
+  unfold MachineState.push
+  by_cases h : s.Fed r
+  · left; exact ⟨h, by simp [h]⟩
+  · right; exact ⟨h, by simp [h]⟩
+
+theorem MachineState.ext' {R T M : Type} [Magnitude T] [Magnitude M]
+    {s₁ s₂ : MachineState R T M} (hn : s₁.network = s₂.network)
+    (ha : s₁.active = s₂.active) (he : s₁.excitation = s₂.excitation)
+    (hi : s₁.inhibition = s₂.inhibition) (ht : s₁.trace = s₂.trace)
+    (hm : s₁.modulation = s₂.modulation) : s₁ = s₂ := by
+  cases s₁; cases s₂; simp only at hn ha he hi ht hm; subst hn ha he hi ht hm; rfl
+
+theorem MachineState.push_push {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) : s.push.push = s.push := by
+  have hexc : s.push.push.excitation = s.push.excitation := by
+    funext r
+    rcases MachineState.push_excitation s.push r with ⟨hf, e⟩ | ⟨_, e⟩
+    · rw [e]
+      rcases MachineState.push_excitation s r with ⟨_, e2⟩ | ⟨hnf, _⟩
+      · exact e2.symm
+      · exact absurd hf hnf
+    · exact e
+  exact MachineState.ext' (s₁ := s.push.push) (s₂ := s.push) rfl rfl hexc rfl rfl rfl
+
+open Classical in
+/-- The minimal machine. -/
+noncomputable def Executor.minimal (R T M : Type) [Magnitude T] [Magnitude M] :
+    Executor R T M where
   inputs := fun _ => True
   receive := fun s r => { s with active := fun x => x = r ∨ s.active x }
-  run := fun _ s => s
+  run := fun t s => if t = Magnitude.zero then s else s.push
   learning := LearningRule.still M
 
-/-- The inert machine satisfies the contract, so the contract is consistent, and
-also too weak on its own: it doesn't yet require anything to spread. -/
-theorem Executor.inert_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
-    (Executor.inert R T M).Lawful where
+theorem Executor.minimal_run {R T M : Type} [Magnitude T] [Magnitude M]
+    (t : T) (s : MachineState R T M) :
+    (Executor.minimal R T M).run t s = s ∨ (Executor.minimal R T M).run t s = s.push := by
+  unfold Executor.minimal
+  by_cases h : t = Magnitude.zero <;> simp [h]
+
+theorem Executor.minimal_network {R T M : Type} [Magnitude T] [Magnitude M]
+    (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M).run t s).network = s.network := by
+  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
+
+theorem Executor.minimal_active {R T M : Type} [Magnitude T] [Magnitude M]
+    (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M).run t s).active = s.active := by
+  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
+
+theorem Executor.minimal_trace {R T M : Type} [Magnitude T] [Magnitude M]
+    (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M).run t s).trace = s.trace := by
+  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
+
+theorem Executor.minimal_modulation {R T M : Type} [Magnitude T] [Magnitude M]
+    (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M).run t s).modulation = s.modulation := by
+  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
+
+theorem Executor.minimal_run_pos {R T M : Type} [Magnitude T] [Magnitude M]
+    {t : T} (ht : t ≠ Magnitude.zero) (s : MachineState R T M) :
+    (Executor.minimal R T M).run t s = s.push := by
+  unfold Executor.minimal; simp [ht]
+
+theorem Executor.minimal_run_zero {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) :
+    (Executor.minimal R T M).run Magnitude.zero s = s := by
+  unfold Executor.minimal; simp
+
+/-- The minimal machine meets the whole contract. -/
+theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
+    (Executor.minimal R T M).Lawful where
   receive_active := fun _ _ _ => Or.inl rfl
   receive_others := fun _ _ _ _ hx => ⟨fun h => h.resolve_left hx, Or.inr⟩
   receive_network := fun _ _ _ => rfl
   receive_noninput := fun _ _ h => absurd trivial h
-  run_zero := fun _ => rfl
-  run_add := fun _ _ _ => rfl
-  stronger_fizzles_less := fun s s' _ r h hpos => by
-    show (Magnitude.zero : M) < s'.excitation r
-    rw [h.2.1]; exact hpos
-  conflict_takes_time := fun _ _ h =>
-    let ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
-    ⟨δ, hδ, fun _ _ => h⟩
-  same_ends := fun s _ => Pointwise.refl (fun _ => ⟨rfl, rfl⟩) s.network.connections
-  trace_builds := fun _ _ r _ _ => Magnitude.le_refl _
-  trace_fades := fun _ _ r _ _ => Magnitude.le_refl _
-  modulation_real := fun _ _ _ h => Or.inl h
-  learning_applied := fun s _ =>
-    Pointwise.refl (fun _ => ⟨fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩)
-      s.network.connections
-  conflict_builds_inhibition := fun s _ =>
-    Pointwise.refl (fun _ _ _ _ => Magnitude.le_refl _) s.network.connections
-  real_paths := fun _ _ r h => ⟨r, h, .refl r⟩
+  run_zero := fun s => Executor.minimal_run_zero s
+  run_add := by
+    intro s t u
+    by_cases ht : t = Magnitude.zero
+    · subst ht
+      rw [Magnitude.zero_add, Executor.minimal_run_zero]
+    · by_cases hu : u = Magnitude.zero
+      · subst hu
+        rw [Magnitude.add_zero, Executor.minimal_run_zero]
+      · have htu : t + u ≠ Magnitude.zero :=
+          fun h => ht (Magnitude.eq_zero_of_add_eq_zero h)
+        rw [Executor.minimal_run_pos htu, Executor.minimal_run_pos ht,
+          Executor.minimal_run_pos hu, MachineState.push_push]
+  stronger_fizzles_less := by
+    intro s s' t r h hpos
+    obtain ⟨_, hexc, _, _, _, hpw⟩ := h
+    by_cases ht : t = Magnitude.zero
+    · subst ht
+      rw [Executor.minimal_run_zero] at hpos ⊢
+      rw [hexc]; exact hpos
+    · rw [Executor.minimal_run_pos ht] at hpos ⊢
+      rcases MachineState.push_excitation s' r with ⟨_, e⟩ | ⟨hnf, e⟩
+      · rw [e]; exact Magnitude.somePos_pos M
+      · rw [e, hexc]
+        rcases MachineState.push_excitation s r with ⟨hf, _⟩ | ⟨_, e2⟩
+        · exfalso; apply hnf
+          obtain ⟨c, hc, hct, hce⟩ := hf
+          obtain ⟨c', hc', _, hT, _, _, _, _, _, hle⟩ := hpw.exists_of_mem hc
+          exact ⟨c', hc', hT ▸ hct, Magnitude.lt_of_lt_of_le hce hle⟩
+        · rw [e2] at hpos; exact hpos
+  conflict_takes_time := by
+    intro s r h
+    obtain ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
+    refine ⟨δ, hδ, fun t _ => ?_⟩
+    rw [Executor.minimal_network, Executor.minimal_active]; exact h
+  same_ends := by
+    intro s t
+    rw [Executor.minimal_network]
+    exact Pointwise.refl (fun _ => ⟨rfl, rfl⟩) s.network.connections
+  trace_builds := by
+    intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
+  trace_fades := by
+    intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
+  modulation_real := by
+    intro s t r h; rw [Executor.minimal_modulation] at h; exact Or.inl h
+  learning_applied := by
+    intro s t
+    rw [Executor.minimal_network]
+    exact Pointwise.refl (fun _ => ⟨fun _ => Magnitude.le_refl _,
+      fun _ => Magnitude.le_refl _⟩) s.network.connections
+  conflict_builds_inhibition := by
+    intro s t
+    rw [Executor.minimal_network]
+    exact Pointwise.refl (fun _ _ _ _ => Magnitude.le_refl _) s.network.connections
+  excitation_real := by
+    intro s t r h
+    by_cases ht : t = Magnitude.zero
+    · subst ht; rw [Executor.minimal_run_zero] at h; exact Or.inl h
+    · rw [Executor.minimal_run_pos ht] at h
+      rcases MachineState.push_excitation s r with ⟨hf, _⟩ | ⟨_, e⟩
+      · exact Or.inr hf
+      · rw [e] at h; exact Or.inl h
+  eventually_delivers := by
+    intro s c hc hpos _
+    refine ⟨Magnitude.somePos T, ?_⟩
+    rw [Executor.minimal_run_pos (Magnitude.ne_zero_of_pos (Magnitude.somePos_pos T))]
+    rcases MachineState.push_excitation s c.target with ⟨_, e⟩ | ⟨hnf, _⟩
+    · rw [e]; exact Magnitude.somePos_pos M
+    · exact absurd ⟨c, hc, rfl, hpos⟩ hnf
+  real_paths := by
+    intro s t r h
+    rw [Executor.minimal_active] at h
+    exact ⟨r, h, .refl r⟩
 
 /-- Running twice in a row still only activates things reachable from what was
 active at the very start. -/
