@@ -8,7 +8,7 @@ runs it, the way a database engine runs SQL. A brain, in a very theoretical
 sense, would be one executor; a crude simulation could be another. This file
 does not choose a firing rule. It states what *every* executor has to honour.
 
-What the contract requires so far:
+What the contract requires so far (see also "how both is protected" below):
 
 * **Input is an event.** Receiving an input instantly activates that input node
   and changes nothing else. Spreading happens only as time passes.
@@ -18,12 +18,20 @@ What the contract requires so far:
   either active already or reachable from something active along real
   excitatory connections. Nothing lights up from nowhere.
 
-How "both" is protected: each node's state keeps its excitatory drive and its
-inhibitory drive as **two separate quantities**. `Magnitude` has no subtraction,
-so an executor written for every kind of magnitude cannot compute
-"excitation minus inhibition" at all. What the contract does not yet rule out
-is an executor that *compares* the two and lets the larger simply win; whether
-to forbid that is an open question.
+How "both" is protected, in two ways:
+
+* each node's state keeps its excitatory drive and its inhibitory drive as **two
+  separate quantities**, and `Magnitude` has no subtraction, so an executor written
+  for every kind of magnitude cannot compute "excitation minus inhibition";
+* **inhibition never wins outright**: a node that is active and still has
+  excitatory drive stays active, however strong the inhibition. Letting the larger
+  of the two simply win would erase "both" by comparison instead of subtraction, so
+  it is forbidden. Inhibition marks a conflict (a `Both` state, and later, learning
+  from conflict); it never silences on its own. A node goes quiet only when its
+  excitation fades.
+
+This is stricter than brains, where inhibition can silence a cell. It is a
+deliberate choice: anyone building an executor has to work within it.
 
 The contract is deliberately weak so far: `inert_lawful` shows a machine where
 nothing ever spreads satisfies it. Requirements that activation actually spreads,
@@ -75,6 +83,10 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
   run_zero : ∀ s, E.run (Magnitude.zero : T) s = s
   /-- Running for `t` then `u` is running for `t + u`. -/
   run_add : ∀ s (t u : T), E.run (t + u) s = E.run u (E.run t s)
+  /-- Inhibition never wins outright: an active node that still has excitatory
+  drive stays active, however strong its inhibition. -/
+  inhibition_never_silences : ∀ s (t : T) r, s.active r →
+    (Magnitude.zero : M) < (E.run t s).excitation r → (E.run t s).active r
   /-- Activation only travels real paths. -/
   real_paths : ∀ s (t : T) r, (E.run t s).active r →
     ∃ a, s.active a ∧ s.network.Reaches a r
@@ -95,6 +107,7 @@ theorem Executor.inert_lawful (R T M : Type) [Magnitude T] [Magnitude M] :
   receive_noninput := fun _ _ h => absurd trivial h
   run_zero := fun _ => rfl
   run_add := fun _ _ _ => rfl
+  inhibition_never_silences := fun _ _ _ h _ => h
   real_paths := fun _ _ r h => ⟨r, h, .refl r⟩
 
 /-- Running twice in a row still only activates things reachable from what was

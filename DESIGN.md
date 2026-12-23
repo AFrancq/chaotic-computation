@@ -23,9 +23,11 @@ the same time.
 
 ## Updating from a zip
 
-Drop the zip in the repo root and run `just unzip`. It never touches `.git` or
-`.lake`, never deletes files, lists any `.lean` files the zip doesn't have, removes
-the zip, and runs `lake build`. Zips are ignored by git.
+Run `just unzip`. It picks the newest `chaotic-computation*.zip` from the repo root
+or `~/Downloads` (so numbered downloads like `chaotic-computation (3).zip` work), or
+takes a path: `just unzip some.zip`. It never touches `.git` or `.lake`, never
+deletes project files, lists any `.lean` files the zip doesn't have, removes the zip
+it used, and runs `lake build`. Zips are ignored by git.
 
 ## Layout
 
@@ -110,6 +112,10 @@ tool used to describe the machine, not a layer of it.
 - **No netting.** A node's excitatory and inhibitory drives are kept as two separate
   quantities, and `Magnitude` has no subtraction, so an executor written for every kind
   of magnitude cannot cancel them out by subtracting.
+- **Inhibition never wins outright.** An active node that still has excitatory drive
+  stays active, however strong its inhibition; letting the larger drive simply win is
+  forbidden. Inhibition marks conflict; a node goes quiet only when its excitation
+  fades. Stricter than brains, on purpose: executors must work within it.
 - **Describing and judging are separate.** The lens describes what the machine does;
   a separate judge (fitness, loss) evaluates it.
 - **Decay never reaches zero.** Forgetting is fading and overwriting; deletion only
@@ -152,8 +158,7 @@ which does not by itself give excluded middle.
 2. Finish the executor contract. So far: inputs are instant events at input nodes,
    external time composes, and activation only travels real paths. Still needed:
    that activation actually spreads (an inert machine currently passes), that
-   strengths change with use, whether comparing excitation against inhibition and
-   letting the larger win should be forbidden, and connecting executors to
+   strengths change with use, and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
    but for now a path counts as active when all its nodes are active at once; real
