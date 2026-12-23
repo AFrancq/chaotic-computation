@@ -5,3 +5,4 @@ import ChaoticComputation.Semantics.Interpretation
 import ChaoticComputation.Dynamics.Magnitude
 import ChaoticComputation.Dynamics.Network
 import ChaoticComputation.Soundness
+import ChaoticComputation.Observation
