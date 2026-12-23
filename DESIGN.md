@@ -27,7 +27,29 @@ the same time.
   Knows nothing about truth.
 - `Semantics/` — how an observer reads a snapshot of the machine (`Situation`, `Reads`).
 - `Dynamics/` — the learning machine: abstract strengths and time, plasticity, the network.
-- `Soundness.lean` — the only file that connects the logic to the machine.
+- `Soundness.lean` — connects what the logic can form to what the machine can reach.
+- `Observation.lean` — a debugging lens for viewing the machine in the language's
+  terms. The logic does not live here, and contradictions do not come from here.
+
+## The rule: every layer can hold "both"
+
+Contradiction is not a reading painted on top of a classical machine. Each layer
+that carries content can hold "both" by itself:
+
+| Layer | How it holds "both" | Where |
+|---|---|---|
+| Truth values | `both` is one of the three labels | `Tribool` |
+| Proof rules | A and "not A" together never explode | `Derives` (no-explosion proof pending) |
+| Readings | a self-excluding statement reads as both, contained | `liar_contained` |
+| Connections | one connection can be strongly excitatory and inhibitory at once | `Connection` |
+| The machine | a node active while something active inhibits it | `Network.Both` |
+| The lens | can't hide the machine's "both"; with one-to-one descriptions, can't invent one | `Lens.shows_machine_both`, `Lens.machine_both_of_shows` |
+| Growth | new nodes formed from clashes | not built yet |
+
+Two layers carry no claims at all, so "both" does not apply to them: magnitudes
+(quantities, not statements) and external time (physics). Lean itself is the
+tool used to describe the machine, not a layer of it.
+
 
 ## The logic
 
@@ -45,6 +67,12 @@ the same time.
   Exclusion need not be mutual, "not not A" is not A, and self-exclusion can arise
   (in emergent things, like the liar). There is no rule for using "not A", and no
   explosion.
+- **No par.** The fourth linear-logic connective is defined through a negation that
+  flips cleanly; this negation doesn't, and `prod`/`choice`/`plus` cover conjunction.
+- **Negation and order.** In the proof rules, order plays no part in negation: a
+  compound is its own thing, so "not" never needs pushing inside one. When reading
+  chains, exclusion runs earlier-to-later; reaching back only happens through an actual
+  feedback path, which costs resources like any other step.
 - **Possible vs actual.** `Derives` says what *could* be formed. A snapshot says what
   *is* present. A compound needs its parts to form, but once formed it can be present
   on its own (pattern completion).
@@ -52,8 +80,21 @@ the same time.
 ## The machine
 
 - **Strength comes from use** (Hebbian), not correctness. Wrong rules can be learned.
-- **Strengths and time are abstract** (axioms first, number systems later). Time is
-  continuous (dense for now); use is an instant event.
+- **Strengths and time are abstract** (axioms first, number systems later).
+- **Two times.** External time is physics: numeric, commutative, continuous (dense
+  for now). Experienced time is not a number: it is the order of activity. Combining
+  inputs at a node should follow experienced order, so it need not be commutative
+  (single dendrites are sensitive to input order).
+- **"Both" is in the machine.** A node is in a both state when it is active while
+  something active inhibits it, at the same moment. A long viewing window that blurs
+  an oscillation into "both" is a weaker, observer-level claim.
+- **Nodes are opaque; meaning belongs to paths.** The network knows nothing about the
+  language. Describing single nodes is a debugging lens; proper descriptions belong to
+  paths of activation, read in order.
+- **The lens is passive and tied down.** It never changes the machine, never treats a
+  negation as an activity, and reads exclusion only where real inhibition exists.
+- **Describing and judging are separate.** The lens describes what the machine does;
+  a separate judge (fitness, loss) evaluates it.
 - **Decay never reaches zero.** Forgetting is fading and overwriting; deletion only
   happens through damage.
 - **No classification.** Each connection has separate excitatory and inhibitory
@@ -85,8 +126,8 @@ which does not by itself give excluded middle.
 
 ## Open
 
-1. What a rule is (`R` is still a blank). Most likely a clause of the language: a
-   formula the machine holds and can use in derivations.
+1. Paths and their descriptions: anchoring to input nodes, causal respect, and how
+   descriptions are re-inferred over time.
 2. One online step: an input arrives, activity flows (a rule is active when
    something relies on it, directly or through chains?), strengths update, and a new
    snapshot results. This is what gives reachability its real meaning.
@@ -98,9 +139,10 @@ which does not by itself give excluded middle.
    bounded linear logic).
 5. The modulation channel; growth under capacity pressure, including new nodes
    formed from conflicting structures (where novelty would come from).
-6. Whether negation interacts with order; whether par is needed.
-7. A concrete model of `Magnitude`, to run experiments.
-8. Whether `add_comm` is right for summing inputs; whether time needs completeness.
+6. The (non-commutative) way inputs combine at a node.
+7. A concrete model of `Magnitude`, to run experiments (also needed for concrete
+   examples of `Network.Both`).
+8. Whether external time needs completeness.
 
 ## Proofs worth adding later
 

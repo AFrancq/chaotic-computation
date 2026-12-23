@@ -7,8 +7,13 @@ reals, ...) can be plugged in later by proving they satisfy these axioms.
 
 A `Magnitude` is non-negative, totally ordered, addable, with zero at the
 bottom, and dense (there is always another value between any two). Density is
-what lets decay approach zero without ever reaching it. Time durations use the
-same class.
+what lets decay approach zero without ever reaching it.
+
+Durations of **external** (physical) time use the same class: decay happens in
+real time whether or not the machine notices. **Experienced** time is not a
+number at all; it is the order of the machine's activity (see `Network.lean`).
+Whether external time also needs completeness (no gaps, like the reals) is left
+until the dynamics need limits.
 -/
 
 /-- Abstract non-negative magnitudes: strengths, and durations of time. -/
