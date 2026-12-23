@@ -70,17 +70,20 @@ maturity: they aren't part of the mind yet, and can be deleted if never used.
 Anything that has been used at all can only fade, never be deleted, and nothing in
 use right now is ever deleted.
 
+Growth is **mandatory but unhurried**: if a node stays in a both state and there
+are resources and room, something new grows at some point. Nothing says how soon,
+so growth can become rare and slow, as with age, but never stops for good while
+conflict lasts. So a machine with frozen structure can't meet the contract.
+
 Still open: **timing** (a push just before the target fires counting more)
-needs a record of when nodes fired, which the state doesn't keep yet; growth is
-allowed but not yet *required* (that conflict must eventually grow something
-needs a growing example machine to prove consistent); and the program's growth
-schedule.
+needs a record of when nodes fired, which the state doesn't keep yet; and the
+program's growth schedule.
 
 The contract stays neutral about goals. Objectives (creativity, accuracy,
 efficiency) belong to an outside judge, never to the contract.
 
-`minimal_lawful` shows a simple machine that meets the whole contract, so the
-requirements don't contradict each other.
+`minimal_lawful` shows a simple machine that meets the whole contract, growth
+included, so the requirements don't contradict each other.
 -/
 
 /-- The state of a machine: its network, and each node's response, which has
@@ -212,6 +215,15 @@ structure Executor.Lawful {R T M : Type} [Magnitude T] [Magnitude M]
       ((s.active c'.source ∧ s.active c'.target) ∨
        (¬ s.network.Has c'.source ∧ s.network.Both s.active c'.target) ∨
        (¬ s.network.Has c'.target ∧ s.network.Both s.active c'.source)))
+  /-- Growth is mandatory, but unhurried: if a node stays in a both state and there
+  are free resources (and room for a new node), something new grows at some point.
+  Nothing says how soon, so growth can become rare and slow (as with age), but it
+  never stops for good while conflict lasts. -/
+  eventually_grows : ∀ s (r : R),
+    (∀ t : T, (E.run t s).network.Both (E.run t s).active r) →
+    (Magnitude.zero : M) < s.resources → (∃ x : R, ¬ s.network.Has x) →
+    ∃ t : T, ∃ c' ∈ (E.run t s).network.connections,
+      ¬ ∃ c ∈ s.network.connections, c.SameEnds c'
   /-- Newborns aren't established: a connection that didn't exist before starts at
   zero maturity, so it survives only if it gets used. -/
   newborn_unestablished : ∀ s (t : T), ∀ c' ∈ (E.run t s).network.connections,
@@ -341,63 +353,211 @@ theorem MachineState.push_push {R T M : Type} [Magnitude T] [Magnitude M]
     · exact e
   exact MachineState.ext' (s₁ := (s.push a).push a) (s₂ := s.push a) rfl rfl hexc rfl rfl rfl rfl
 
-/-- The minimal machine, given a value `a` to deliver. -/
+/-- A newborn connection grown off `c`'s target to a new node `x`: zero maturity
+and no strength yet. -/
+def Connection.child {R T M : Type} [Magnitude T] [Magnitude M]
+    (c : Connection R T M) (x : R) : Connection R T M :=
+  { source := c.target, target := x,
+    excite := Magnitude.zero, inhibit := Magnitude.zero, modulate := Magnitude.zero,
+    maturity := Magnitude.zero,
+    excitePlasticity := c.excitePlasticity, inhibitPlasticity := c.inhibitPlasticity,
+    modulatePlasticity := c.modulatePlasticity }
+
+/-- Grow a new node `x` off `c`'s target, using up the free resources. -/
+def MachineState.growWith {R T M : Type} [Magnitude T] [Magnitude M]
+    (s : MachineState R T M) (c : Connection R T M) (x : R) : MachineState R T M :=
+  { s with network := ⟨s.network.connections ++ [c.child x]⟩, resources := Magnitude.zero }
+
+/-- If some inhibitory connection has both ends active (a conflict) and there are
+resources, grow a new node off the conflicted node. -/
+def MachineState.grow {R T M : Type} [Magnitude T] [Magnitude M]
+    [∀ (s : MachineState R T M) (r : R), Decidable (s.active r)]
+    [∀ a b : M, Decidable (a < b)]
+    (s : MachineState R T M) (fresh : Network R T M → R) : MachineState R T M :=
+  match s.network.connections.find?
+      (fun c => decide (s.active c.source ∧ s.active c.target ∧ Magnitude.zero < c.inhibit)) with
+  | none => s
+  | some c => if Magnitude.zero < s.resources then s.growWith c (fresh s.network) else s
+
+section growing
+variable {R T M : Type} [Magnitude T] [Magnitude M]
+  [∀ (s : MachineState R T M) (r : R), Decidable (s.active r)]
+  [∀ a b : M, Decidable (a < b)]
+
+theorem MachineState.grow_cases (s : MachineState R T M) (f : Network R T M → R) :
+    s.grow f = s ∨ ∃ c ∈ s.network.connections, s.active c.source ∧ s.active c.target ∧
+      (Magnitude.zero : M) < c.inhibit ∧ (Magnitude.zero : M) < s.resources ∧
+      s.grow f = s.growWith c (f s.network) := by
+  unfold MachineState.grow
+  split
+  · exact Or.inl rfl
+  · rename_i c hc
+    split
+    · rename_i hr
+      have hmem := List.mem_of_find?_eq_some hc
+      have hp := List.find?_some hc
+      simp only [decide_eq_true_eq] at hp
+      exact Or.inr ⟨c, hmem, hp.1, hp.2.1, hp.2.2, hr, rfl⟩
+    · exact Or.inl rfl
+
+theorem MachineState.grow_active (s : MachineState R T M) (f : Network R T M → R) :
+    (s.grow f).active = s.active := by
+  rcases s.grow_cases f with h | ⟨_, _, _, _, _, _, h⟩ <;> rw [h] <;> rfl
+
+theorem MachineState.grow_excitation (s : MachineState R T M) (f : Network R T M → R) :
+    (s.grow f).excitation = s.excitation := by
+  rcases s.grow_cases f with h | ⟨_, _, _, _, _, _, h⟩ <;> rw [h] <;> rfl
+
+theorem MachineState.grow_trace (s : MachineState R T M) (f : Network R T M → R) :
+    (s.grow f).trace = s.trace := by
+  rcases s.grow_cases f with h | ⟨_, _, _, _, _, _, h⟩ <;> rw [h] <;> rfl
+
+theorem MachineState.grow_modulation (s : MachineState R T M) (f : Network R T M → R) :
+    (s.grow f).modulation = s.modulation := by
+  rcases s.grow_cases f with h | ⟨_, _, _, _, _, _, h⟩ <;> rw [h] <;> rfl
+
+theorem MachineState.grow_mem (s : MachineState R T M) (f : Network R T M → R)
+    {c : Connection R T M} (hc : c ∈ s.network.connections) :
+    c ∈ (s.grow f).network.connections := by
+  rcases s.grow_cases f with h | ⟨_, _, _, _, _, _, h⟩ <;> rw [h]
+  · exact hc
+  · simp [MachineState.growWith, hc]
+
+theorem MachineState.grow_new (s : MachineState R T M) (f : Network R T M → R)
+    {c' : Connection R T M} (hc' : c' ∈ (s.grow f).network.connections) :
+    c' ∈ s.network.connections ∨ ∃ c ∈ s.network.connections, s.active c.source ∧
+      s.active c.target ∧ (Magnitude.zero : M) < c.inhibit ∧
+      (Magnitude.zero : M) < s.resources ∧ c' = c.child (f s.network) := by
+  rcases s.grow_cases f with h | ⟨c, hc, h1, h2, h3, hr, h⟩
+  · rw [h] at hc'; exact Or.inl hc'
+  · rw [h] at hc'
+    simp only [MachineState.growWith, List.mem_append, List.mem_singleton] at hc'
+    rcases hc' with hold | hnew
+    · exact Or.inl hold
+    · exact Or.inr ⟨c, hc, h1, h2, h3, hr, hnew⟩
+
+theorem MachineState.grow_grow (s : MachineState R T M) (f : Network R T M → R) :
+    (s.grow f).grow f = s.grow f := by
+  rcases s.grow_cases f with h | ⟨c, _, _, _, _, _, h⟩
+  · rw [h]; exact h
+  · rw [h]
+    unfold MachineState.grow
+    split
+    · rfl
+    · split
+      · rename_i hlt
+        exact absurd rfl ((Magnitude.lt_iff _ _).mp hlt).2
+      · rfl
+
+theorem MachineState.grow_grows (s : MachineState R T M) (f : Network R T M → R)
+    (hc : ∃ c ∈ s.network.connections, s.active c.source ∧ s.active c.target ∧
+      (Magnitude.zero : M) < c.inhibit)
+    (hr : (Magnitude.zero : M) < s.resources) :
+    ∃ c ∈ s.network.connections, s.grow f = s.growWith c (f s.network) := by
+  unfold MachineState.grow
+  split
+  · rename_i hnone
+    obtain ⟨c, hcm, h1, h2, h3⟩ := hc
+    have := (List.find?_eq_none.mp hnone) c hcm
+    simp only [decide_eq_true_eq] at this
+    exact absurd ⟨h1, h2, h3⟩ this
+  · rename_i c hsome
+    split
+    · exact ⟨c, List.mem_of_find?_eq_some hsome, rfl⟩
+    · rename_i hnr; exact absurd hr hnr
+
+theorem MachineState.grow_fed (s : MachineState R T M) (f : Network R T M → R) (r : R) :
+    (s.grow f).Fed r ↔ s.Fed r := by
+  constructor
+  · rintro ⟨c, hc, ht, he⟩
+    rcases s.grow_new f hc with hold | ⟨_, _, _, _, _, _, hnew⟩
+    · exact ⟨c, hold, ht, he⟩
+    · subst hnew
+      exact absurd rfl ((Magnitude.lt_iff _ _).mp he).2
+  · rintro ⟨c, hc, ht, he⟩
+    exact ⟨c, s.grow_mem f hc, ht, he⟩
+
+theorem MachineState.push_grow_push (s : MachineState R T M) (a : M)
+    [∀ s : MachineState R T M, DecidablePred s.Fed] (f : Network R T M → R) :
+    ((s.push a).grow f).push a = (s.push a).grow f := by
+  have hexc : (((s.push a).grow f).push a).excitation = ((s.push a).grow f).excitation := by
+    funext r
+    rcases MachineState.push_excitation ((s.push a).grow f) a r with ⟨hf, e⟩ | ⟨_, e⟩
+    · rw [e, MachineState.grow_excitation]
+      have hf' : (s.push a).Fed r := ((s.push a).grow_fed f r).mp hf
+      rcases MachineState.push_excitation s a r with ⟨_, e2⟩ | ⟨hnf, _⟩
+      · exact e2.symm
+      · exact absurd hf' hnf
+    · exact e
+  exact MachineState.ext' (s₁ := ((s.push a).grow f).push a) (s₂ := (s.push a).grow f)
+    rfl rfl hexc rfl rfl rfl rfl
+
+end growing
+
+/-- An example machine, given a value `a` to deliver and a way `fresh` to name a
+new node. Whenever time passes, fed nodes receive excitation, and if some node is
+in conflict and there are resources, one new node grows off it (using them up). -/
 def Executor.minimal (R T M : Type) [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] (a : M) : Executor R T M where
+    [∀ s : MachineState R T M, DecidablePred s.Fed]
+    [∀ (s : MachineState R T M) (r : R), Decidable (s.active r)]
+    [∀ a b : M, Decidable (a < b)]
+    (a : M) (fresh : Network R T M → R) : Executor R T M where
   inputs := fun _ => True
   receive := fun s r => { s with active := fun x => x = r ∨ s.active x }
-  run := fun t s => if t = Magnitude.zero then s else s.push a
+  run := fun t s => if t = Magnitude.zero then s else (s.push a).grow fresh
   learning := LearningRule.still M
 
-theorem Executor.minimal_run {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (t : T) (s : MachineState R T M) :
-    (Executor.minimal R T M a).run t s = s ∨ (Executor.minimal R T M a).run t s = s.push a := by
-  unfold Executor.minimal
-  by_cases h : t = Magnitude.zero <;> simp [h]
+section minimalFacts
+variable {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
+  [∀ s : MachineState R T M, DecidablePred s.Fed]
+  [∀ (s : MachineState R T M) (r : R), Decidable (s.active r)]
+  [∀ a b : M, Decidable (a < b)]
+  {a : M} {fresh : Network R T M → R}
 
-theorem Executor.minimal_network {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M a).run t s).network = s.network := by
-  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
-
-theorem Executor.minimal_active {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M a).run t s).active = s.active := by
-  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
-
-theorem Executor.minimal_trace {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M a).run t s).trace = s.trace := by
-  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
-
-theorem Executor.minimal_modulation {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (t : T) (s : MachineState R T M) :
-    ((Executor.minimal R T M a).run t s).modulation = s.modulation := by
-  rcases Executor.minimal_run t s with h | h <;> rw [h] <;> rfl
-
-theorem Executor.minimal_run_pos {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    {t : T} (ht : t ≠ Magnitude.zero) (s : MachineState R T M) :
-    (Executor.minimal R T M a).run t s = s.push a := by
-  unfold Executor.minimal; simp [ht]
-
-theorem Executor.minimal_run_zero {R T M : Type} [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] {a : M}
-    (s : MachineState R T M) :
-    (Executor.minimal R T M a).run Magnitude.zero s = s := by
+theorem Executor.minimal_run_zero (s : MachineState R T M) :
+    (Executor.minimal R T M a fresh).run Magnitude.zero s = s := by
   unfold Executor.minimal; simp
 
-/-- The minimal machine meets the whole contract, as long as it delivers a
-positive value. -/
+theorem Executor.minimal_run_pos {t : T} (ht : t ≠ Magnitude.zero) (s : MachineState R T M) :
+    (Executor.minimal R T M a fresh).run t s = (s.push a).grow fresh := by
+  unfold Executor.minimal; simp [ht]
+
+theorem Executor.minimal_active (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M a fresh).run t s).active = s.active := by
+  by_cases ht : t = Magnitude.zero
+  · subst ht; rw [Executor.minimal_run_zero]
+  · rw [Executor.minimal_run_pos ht, MachineState.grow_active]; rfl
+
+theorem Executor.minimal_trace (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M a fresh).run t s).trace = s.trace := by
+  by_cases ht : t = Magnitude.zero
+  · subst ht; rw [Executor.minimal_run_zero]
+  · rw [Executor.minimal_run_pos ht, MachineState.grow_trace]; rfl
+
+theorem Executor.minimal_modulation (t : T) (s : MachineState R T M) :
+    ((Executor.minimal R T M a fresh).run t s).modulation = s.modulation := by
+  by_cases ht : t = Magnitude.zero
+  · subst ht; rw [Executor.minimal_run_zero]
+  · rw [Executor.minimal_run_pos ht, MachineState.grow_modulation]; rfl
+
+theorem Executor.minimal_mem (t : T) (s : MachineState R T M) {c : Connection R T M}
+    (hc : c ∈ s.network.connections) :
+    c ∈ ((Executor.minimal R T M a fresh).run t s).network.connections := by
+  by_cases ht : t = Magnitude.zero
+  · subst ht; rw [Executor.minimal_run_zero]; exact hc
+  · rw [Executor.minimal_run_pos ht]; exact (s.push a).grow_mem fresh hc
+
+end minimalFacts
+
+/-- The example machine meets the whole contract, growth included, as long as it
+delivers a positive value and `fresh` always names a node not yet in the network. -/
 theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [DecidableEq T]
-    [∀ s : MachineState R T M, DecidablePred s.Fed] (a : M)
-    (ha : (Magnitude.zero : M) < a) :
-    (Executor.minimal R T M a).Lawful where
+    [∀ s : MachineState R T M, DecidablePred s.Fed]
+    [∀ (s : MachineState R T M) (r : R), Decidable (s.active r)]
+    [∀ a b : M, Decidable (a < b)]
+    (a : M) (ha : (Magnitude.zero : M) < a)
+    (fresh : Network R T M → R) (hfresh : ∀ n : Network R T M, ¬ n.Has (fresh n)) :
+    (Executor.minimal R T M a fresh).Lawful where
   receive_active := fun _ _ _ => Or.inl rfl
   receive_others := fun _ _ _ _ hx => ⟨fun h => h.resolve_left hx, Or.inr⟩
   receive_network := fun _ _ _ => rfl
@@ -414,7 +574,7 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
       · have htu : t + u ≠ Magnitude.zero :=
           fun h => ht (Magnitude.eq_zero_of_add_eq_zero h)
         rw [Executor.minimal_run_pos htu, Executor.minimal_run_pos ht,
-          Executor.minimal_run_pos hu, MachineState.push_push]
+          Executor.minimal_run_pos hu, MachineState.push_grow_push, MachineState.grow_grow]
   stronger_fizzles_less := by
     intro s s' t r h hpos
     obtain ⟨_, hexc, _, _, _, _, hpw⟩ := h
@@ -422,7 +582,7 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
     · subst ht
       rw [Executor.minimal_run_zero] at hpos ⊢
       rw [hexc]; exact hpos
-    · rw [Executor.minimal_run_pos ht] at hpos ⊢
+    · rw [Executor.minimal_run_pos ht, MachineState.grow_excitation] at hpos ⊢
       rcases MachineState.push_excitation s' a r with ⟨_, e⟩ | ⟨hnf, e⟩
       · rw [e]; exact ha
       · rw [e, hexc]
@@ -434,25 +594,53 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
         · rw [e2] at hpos; exact hpos
   conflict_takes_time := by
     intro s r h
-    obtain ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ a : T, Magnitude.zero < a)
+    obtain ⟨δ, hδ⟩ := (Magnitude.exists_pos : ∃ x : T, Magnitude.zero < x)
     refine ⟨δ, hδ, fun t _ => ?_⟩
-    rw [Executor.minimal_network, Executor.minimal_active]; exact h
+    obtain ⟨hr, c, hc, ht, hs, hi⟩ := h
+    rw [Executor.minimal_active]
+    exact ⟨hr, c, Executor.minimal_mem t s hc, ht, hs, hi⟩
   used_never_deleted := by
     intro s t c hc _
-    refine ⟨c, ?_, rfl, rfl⟩
-    rw [Executor.minimal_network]; exact hc
+    exact ⟨c, Executor.minimal_mem t s hc, rfl, rfl⟩
   in_use_kept := by
     intro s t c hc _ _
-    refine ⟨c, ?_, rfl, rfl⟩
-    rw [Executor.minimal_network]; exact hc
+    exact ⟨c, Executor.minimal_mem t s hc, rfl, rfl⟩
   growth_justified := by
     intro s t c' hc'
-    rw [Executor.minimal_network] at hc'
-    exact Or.inl ⟨c', hc', rfl, rfl⟩
+    by_cases ht : t = Magnitude.zero
+    · subst ht
+      rw [Executor.minimal_run_zero] at hc'
+      exact Or.inl ⟨c', hc', rfl, rfl⟩
+    · rw [Executor.minimal_run_pos ht] at hc'
+      rcases (s.push a).grow_new fresh hc' with hold | ⟨c, hc, h1, h2, h3, hr, hnew⟩
+      · exact Or.inl ⟨c', hold, rfl, rfl⟩
+      · subst hnew
+        refine Or.inr ⟨hr, Or.inr (Or.inr ⟨hfresh _, h2, c, hc, rfl, h1, h3⟩)⟩
   newborn_unestablished := by
     intro s t c' hc' hnew
-    rw [Executor.minimal_network] at hc'
-    exact absurd ⟨c', hc', rfl, rfl⟩ hnew
+    by_cases ht : t = Magnitude.zero
+    · subst ht
+      rw [Executor.minimal_run_zero] at hc'
+      exact absurd ⟨c', hc', rfl, rfl⟩ hnew
+    · rw [Executor.minimal_run_pos ht] at hc'
+      rcases (s.push a).grow_new fresh hc' with hold | ⟨c, _, _, _, _, _, hc'eq⟩
+      · exact absurd ⟨c', hold, rfl, rfl⟩ hnew
+      · subst hc'eq; rfl
+  eventually_grows := by
+    intro s r hboth hres _
+    obtain ⟨τ, hτ⟩ := (Magnitude.exists_pos : ∃ x : T, Magnitude.zero < x)
+    have hτ0 : τ ≠ Magnitude.zero := Magnitude.ne_zero_of_pos hτ
+    have h0 := hboth Magnitude.zero
+    rw [Executor.minimal_run_zero] at h0
+    obtain ⟨hr, c, hc, ht, hs, hi⟩ := h0
+    obtain ⟨c₀, hc₀, hg⟩ := (s.push a).grow_grows fresh
+      ⟨c, hc, hs, ht ▸ hr, hi⟩ hres
+    refine ⟨τ, c₀.child (fresh s.network), ?_, ?_⟩
+    · rw [Executor.minimal_run_pos hτ0, hg]
+      simp only [MachineState.growWith, List.mem_append, List.mem_singleton]
+      exact Or.inr rfl
+    · rintro ⟨c₁, hc₁, _, htgt⟩
+      exact hfresh s.network ⟨c₁, hc₁, Or.inr htgt⟩
   trace_builds := by
     intro s t r _ _; rw [Executor.minimal_trace]; exact Magnitude.le_refl _
   trace_fades := by
@@ -461,17 +649,16 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
     intro s t r h; rw [Executor.minimal_modulation] at h; exact Or.inl h
   learning_applied := by
     intro s t c hc _
-    refine ⟨c, ?_, ⟨rfl, rfl⟩, fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩
-    rw [Executor.minimal_network]; exact hc
+    exact ⟨c, Executor.minimal_mem t s hc, ⟨rfl, rfl⟩,
+      fun _ => Magnitude.le_refl _, fun _ => Magnitude.le_refl _⟩
   conflict_builds_inhibition := by
     intro s t c hc _
-    refine ⟨c, ?_, ⟨rfl, rfl⟩, fun _ _ _ => Magnitude.le_refl _⟩
-    rw [Executor.minimal_network]; exact hc
+    exact ⟨c, Executor.minimal_mem t s hc, ⟨rfl, rfl⟩, fun _ _ _ => Magnitude.le_refl _⟩
   excitation_real := by
     intro s t r h
     by_cases ht : t = Magnitude.zero
     · subst ht; rw [Executor.minimal_run_zero] at h; exact Or.inl h
-    · rw [Executor.minimal_run_pos ht] at h
+    · rw [Executor.minimal_run_pos ht, MachineState.grow_excitation] at h
       rcases MachineState.push_excitation s a r with ⟨hf, _⟩ | ⟨_, e⟩
       · exact Or.inr hf
       · rw [e] at h; exact Or.inl h
@@ -479,7 +666,7 @@ theorem Executor.minimal_lawful (R T M : Type) [Magnitude T] [Magnitude M] [Deci
     intro s c hc hpos _
     obtain ⟨τ, hτ⟩ := (Magnitude.exists_pos : ∃ x : T, Magnitude.zero < x)
     refine ⟨τ, ?_⟩
-    rw [Executor.minimal_run_pos (Magnitude.ne_zero_of_pos hτ)]
+    rw [Executor.minimal_run_pos (Magnitude.ne_zero_of_pos hτ), MachineState.grow_excitation]
     rcases MachineState.push_excitation s a c.target with ⟨_, e⟩ | ⟨hnf, _⟩
     · rw [e]; exact ha
     · exact absurd ⟨c, hc, rfl, hpos⟩ hnf

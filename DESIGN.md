@@ -54,7 +54,7 @@ that carries content can hold "both" by itself:
 | Connections | one connection can be strongly excitatory and inhibitory at once | `Connection` |
 | The machine | a node, or a whole path, active while something active inhibits it | `Network.Both`, `Network.PathBoth` |
 | The lens | can't hide the machine's "both"; with one-to-one descriptions, can't invent one | `Lens.*` and `PathLens.*` faithfulness theorems |
-| Growth | new nodes born next to nodes in a both state | `growth_justified` (allowed; not yet required) |
+| Growth | new nodes born next to nodes in a both state, and required eventually | `growth_justified`, `eventually_grows` |
 
 Two layers carry no claims at all, so "both" does not apply to them: magnitudes
 (quantities, not statements) and external time (physics). Lean itself is the
@@ -141,6 +141,10 @@ tool used to describe the machine, not a layer of it.
   target's recent activity (busy nodes are harder to strengthen), which is
   metaplasticity; modulation can shift it either way. Learning never deletes. Each
   engine picks its own curve.
+- **Growth is mandatory but unhurried.** If a node stays in a both state and there are
+  resources and room, something new grows at some point. Nothing says how soon, so growth
+  can become rare and slow (as with age) but never stops for good while conflict lasts. A
+  machine with frozen structure, an ordinary fixed network, can't meet the contract.
 - **Growth.** Only while there are free resources, and in two ways. *Recruitment*:
   nodes active together can sprout a new connection, the way the brain mostly
   allocates existing cells to new combinations. *Birth from conflict*: a brand-new node
@@ -216,9 +220,9 @@ Two choices keep it that way:
    and every run must apply it; conflict builds inhibition; nodes keep a trace; modulation
    is real. Fairness rules out a machine where nothing gets through, and a minimal machine
    is proved to meet the whole contract. Growth (recruitment, birth from
-   conflict, establishment, resource limits) is allowed. Still needed: **timing** (needs a
-   record of when nodes fired); **requiring** growth (conflict must eventually grow
-   something), which needs a growing example machine; a smoother capacity rule (growth
+   conflict, establishment, resource limits) is in, and mandatory but unhurried; an example
+   machine that grows is proved to meet everything. Still needed: **timing** (needs a
+   record of when nodes fired); the program's growth schedule; a smoother capacity rule (growth
    slowing as resources shrink, not just stopping at zero); and connecting executors to
    `Soundness` (an executor's runs give the `Reach` relation).
 3. Timing in snapshots. Snapshots are built from the machine (`PathLens.snapshot`),
